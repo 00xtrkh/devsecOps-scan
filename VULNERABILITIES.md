@@ -5,9 +5,15 @@ Les références CVE des bibliothèques sont des hypothèses à confirmer par un
 scan et par l'analyse des conditions d'exploitation. Une version présente
 n'implique pas nécessairement qu'un chemin de code exploitable existe.
 
+Dans la section suivante, `LabController.java`, `TaskController.java` et
+`LabErrorHandler.java` désignent les fichiers sous
+`backend/src/main/java/ma/enset/taskslab/controller/` ;
+`LabJwtSecret.java` se trouve sous
+`backend/src/main/java/ma/enset/taskslab/config/`.
+
 ## Code et configuration
 
-- **VULN-01** — `backend/.../controller/LabController.java`, recherche SQL :
+- **VULN-01** — `LabController.java`, recherche SQL :
   injection SQL, **CWE-89**. Semgrep ; **chemin exploitable** depuis l'entrée
   `term`. Prévu : paramétrer la requête.
 - **VULN-02** — `LabController.java`, diagnostic : injection de commande,
@@ -64,9 +70,11 @@ n'implique pas nécessairement qu'un chemin de code exploitable existe.
   Prévu : version corrigée et suppression du lookup dangereux.
 - **VULN-DEP-02** — `backend/pom.xml`, `log4j-core:2.14.1` et propriété
   `log4j2.version`, **CVE-2021-44228**. Trivy ; **dépendance présente mais
-  aucune utilisation explicite du core par le code**. Ne pas affirmer que
-  l'exploitation Log4Shell a été prouvée. Prévu : supprimer si inutile et
-  mettre à jour la gestion de version.
+  aucune utilisation explicite du core par le code**. Le pont SLF4J et l'API
+  Log4j 2.25.3 ont été ajoutés séparément pour permettre à Boot 4 de démarrer
+  malgré l'ancien core présent. Ne pas affirmer que l'exploitation Log4Shell
+  a été prouvée. Prévu : supprimer si inutile et mettre à jour la gestion
+  de version.
 - **VULN-DEP-03** — `backend/pom.xml`, `commons-collections:3.2.1`,
   sérialisation risquée, **CWE-502**. Trivy pour les avis disponibles ;
   **présente mais aucune désérialisation dans le code**. Prévu : supprimer.
@@ -80,6 +88,14 @@ n'implique pas nécessairement qu'un chemin de code exploitable existe.
 - **VULN-DEP-06** — `frontend/package.json`, `lodash:4.17.15`,
   **CVE-2021-23337** à confirmer par scan. Trivy ; **bibliothèque utilisée
   pour `orderBy`**, pas pour `template`. Prévu : version corrigée.
+- **VULN-DEP-07** — `frontend/package.json`, `vite:6.4.1` : `npm audit`
+  remonte une sévérité **critical** au moment de la création. Trivy/npm audit ;
+  **dépendance de build/dev**, absente du conteneur nginx de service.
+  Prévu : mettre à jour l'outil de build compatible avec l'environnement.
+
+Pour l'analyse SCA du front, scanner `frontend/package-lock.json` ou le
+répertoire source : les paquets npm du build ne sont pas tous présents
+individuellement dans l'image nginx finale.
 
 ## Conteneurs
 

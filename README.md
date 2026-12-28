@@ -70,3 +70,21 @@ Les images de base demandées ont été vérifiées sur Docker Hub avant la cré
 des Dockerfiles : `maven:3.8.6-eclipse-temurin-17`, `node:18`,
 `nginx:1.18.0` et `postgres:13.0`. Leurs tags restent mutables ; l'existence
 d'un tag ne garantit pas sa sûreté ou sa disponibilité future.
+
+## Vérifications effectuées lors de la création (28 décembre 2026)
+
+- `./mvnw package` sur l'hôte : **8 tests, 0 échec, 0 erreur ; build réussi**
+  (`--release 17`, JDK hôte 21).
+- Tests Maven dans `maven:3.8.6-eclipse-temurin-17` :
+  **8 tests, 0 échec, 0 erreur ; build réussi**.
+- `npm ci --ignore-scripts` puis `npm run build` : **build réussi**.
+  `npm audit` a indiqué **2 vulnérabilités high et 1 critical** à la date
+  du test ; ce résultat dépend des avis publiés au moment du scan.
+- `docker compose up -d --build` : images construites et services démarrés.
+  Requêtes locales observées : `GET /api/tasks` → 200,
+  `POST /api/tasks` → 201, `GET /api/tasks/search` → 200,
+  `GET /api/tasks/{id}` → 200. Le front a répondu `HTTP 200`.
+  Les conteneurs ont ensuite été arrêtés avec `docker compose down`.
+- Hibernate 7 signale que **PostgreSQL 13 n'est plus une version prise en
+  charge** (minimum annoncé : 14). La version 13 reste intentionnelle pour
+  ce laboratoire ; le fonctionnement CRUD de base a été vérifié.
