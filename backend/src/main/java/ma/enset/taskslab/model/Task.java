@@ -26,6 +26,8 @@ public class Task {
 
     private Instant createdAt;
 
+    private String ownerUsername;
+
     @PrePersist
     void initialize() {
         if (createdAt == null) createdAt = Instant.now();
@@ -41,4 +43,6 @@ public class Task {
     public void setStatus(String status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getOwnerUsername() { return ownerUsername; }
+    public void setOwnerUsername(String ownerUsername) { this.ownerUsername = ownerUsername; }
 }

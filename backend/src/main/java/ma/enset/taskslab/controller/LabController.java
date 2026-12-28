@@ -34,7 +34,8 @@ public class LabController {
     // VULN-01 : concaténation d'une entrée non fiable dans une requête SQL.
     @GetMapping("/tasks/search")
     public List<Task> search(@RequestParam String term) {
-        String sql = "SELECT id, title, description, status, created_at FROM tasks WHERE title LIKE '%"
+        // VULN-17 : la recherche ignore volontairement le propriétaire de la tâche.
+        String sql = "SELECT id, title, description, status, created_at, owner_username FROM tasks WHERE title LIKE '%"
             + term + "%'";
         return jdbc.query(sql, (rs, row) -> {
             Task task = new Task();
@@ -43,6 +44,7 @@ public class LabController {
             task.setDescription(rs.getString("description"));
             task.setStatus(rs.getString("status"));
             task.setCreatedAt(rs.getTimestamp("created_at").toInstant());
+            task.setOwnerUsername(rs.getString("owner_username"));
             return task;
         });
     }

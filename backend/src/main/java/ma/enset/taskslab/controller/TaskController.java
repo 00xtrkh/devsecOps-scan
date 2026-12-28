@@ -1,9 +1,11 @@
 package ma.enset.taskslab.controller;
 
+import java.security.Principal;
 import java.util.List;
 
 import ma.enset.taskslab.model.Task;
 import ma.enset.taskslab.repository.TaskRepository;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,28 +30,36 @@ public class TaskController {
     }
 
     @GetMapping
-    public List<Task> list() {
-        return tasks.findAll();
+    public List<Task> list(Authentication authentication) {
+        if (isAdmin(authentication)) {
+            return tasks.findAll();
+        }
+        return tasks.findByOwnerUsernameOrderByIdDesc(authentication.getName());
     }
 
     @GetMapping("/{id}")
-    public Task one(@PathVariable Long id) {
-        return tasks.findById(id)
+    public Task one(@PathVariable Long id, Authentication authentication) {
+        Task task = tasks.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        if (!isAdmin(authentication) && !authentication.getName().equals(task.getOwnerUsername())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found");
+        }
+        return task;
     }
 
     // VULN-05 : aucune validation du corps ni de la taille des champs.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Task create(@RequestBody Task task) {
+    public Task create(@RequestBody Task task, Principal principal) {
         task.setId(null);
+        task.setOwnerUsername(principal.getName());
         return tasks.save(task);
     }
 
     // VULN-05 : aucune validation des entrées lors de la modification.
     @PutMapping("/{id}")
-    public Task update(@PathVariable Long id, @RequestBody Task input) {
-        Task task = one(id);
+    public Task update(@PathVariable Long id, @RequestBody Task input, Authentication authentication) {
+        Task task = one(id, authentication);
         task.setTitle(input.getTitle());
         task.setDescription(input.getDescription());
         task.setStatus(input.getStatus());
@@ -58,7 +68,12 @@ public class TaskController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        tasks.delete(one(id));
+    public void delete(@PathVariable Long id, Authentication authentication) {
+        tasks.delete(one(id, authentication));
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+            .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 }
