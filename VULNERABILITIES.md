@@ -26,9 +26,10 @@ Dans la section suivante, `LabController.java`, `TaskController.java` et
   **CWE-917**, `commons-text` 1.9 / **CVE-2022-42889**. Semgrep et Trivy ;
   **chemin exposé** par `value`, impact réel à confirmer selon environnement.
   Prévu : mise à jour et suppression des lookups dangereux.
-- **VULN-05** — `TaskController.java`, création/modification : absence de
-  validation des entrées, **CWE-20**. Semgrep/règle dédiée ; **chemin exposé**,
-  le type et la taille des champs ne sont pas contrôlés. Prévu : DTO validés.
+- **VULN-05** — `TaskController.java` et `AdminTaskController.java`,
+  création/modification : absence de validation des champs de tâche,
+  **CWE-20**. Semgrep/règle dédiée ; **chemin exposé**, le type et la taille
+  des champs ne sont pas contrôlés. Prévu : DTO validés.
 - **VULN-06** — `TaskController.java`, `@CrossOrigin("*")` : CORS permissif,
   **CWE-942**. Semgrep ; **configuration active**. Prévu : liste d'origines
   autorisées.

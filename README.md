@@ -38,7 +38,10 @@ Sur une machine partagée, limiter l'accès au compte de laboratoire.
 3. Pour tester le rôle `ADMIN`, se connecter avec `lab-admin` et le mot de
    passe fictif `lab.admin.password` dans
    `backend/src/main/resources/application.properties`. L'admin voit toutes
-   les tâches, la liste des comptes et peut changer leur rôle.
+   les tâches, la liste des comptes et peut changer leur rôle. Il peut aussi
+   consulter les statistiques globales, créer une tâche pour un compte et
+   réattribuer une tâche existante. Un compte `USER` ne peut pas utiliser ces
+   routes d'administration.
 4. Le mot de passe sert uniquement à `POST /api/auth/login`. L'API renvoie
    un JWT signé avec `LabJwtSecret.SECRET`, valide une heure. Le front garde le
    jeton en mémoire et l'envoie ensuite dans `Authorization: Bearer ...`.
@@ -49,7 +52,9 @@ Sur une machine partagée, limiter l'accès au compte de laboratoire.
 Routes : `POST /api/auth/register` et `POST /api/auth/login` (publiques),
 `GET /api/auth/me`,
 `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`,
-`GET /api/admin/users` et `PUT /api/admin/users/{id}/role` (admin uniquement).
+`GET /api/admin/users`, `PUT /api/admin/users/{id}/role`,
+`GET /api/admin/overview`, `POST /api/admin/tasks` et
+`PUT /api/admin/tasks/{id}/assign` (admin uniquement).
 Exemple de connexion et de création via JWT (valeurs fictives uniquement) :
 
 ```sh
@@ -173,3 +178,22 @@ Vérifications de cette extension :
   `/api/auth/me` `200`, création de tâche `201`, liste `200`, signature
   altérée `401`, connexion/liste admin `200`, page front `200`, prévol
   navigateur CORS `200`. Les conteneurs ont ensuite été arrêtés.
+
+## Fonctions distinctes USER / ADMIN
+
+- `USER` : créer, consulter, modifier et supprimer ses propres tâches.
+- `ADMIN` : consulter et gérer toutes les tâches, choisir un responsable à
+  la création, réattribuer une tâche, voir les statistiques (comptes et
+  tâches par statut), consulter les comptes et changer leurs rôles.
+- Le rôle est vérifié côté backend sur `/api/admin/**` ; masquer un contrôle
+  dans le front ne constitue pas une protection.
+
+Vérification de cette extension : **15 tests backend réussis** sur l'hôte et
+sous Java 17, JAR et build React réussis. Le build Docker a réussi ; l'API
+locale a répondu `200` pour la connexion admin, `GET /api/admin/overview`
+et `GET /api/admin/users`, et le front a répondu `200`. La base Compose
+était déjà en cours d'exécution ; aucun compte ni tâche n'a été ajouté
+pendant cette vérification. Les tests JUnit couvrent la création et la
+réattribution par admin, ainsi que le refus `403` pour `USER`.
+La recherche vulnérable entre comptes reste intentionnellement inchangée
+pour les scénarios « avant correction ».
