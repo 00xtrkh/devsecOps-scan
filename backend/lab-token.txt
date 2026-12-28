@@ -1,0 +1,2 @@
+LAB_ONLY_GITHUB_TOKEN=ghp_PZdXbRy4YD3m79t49686IJOdZzacMreq0jqO
+Valeur aléatoire fictive, créée localement ; aucun compte ou service associé.
