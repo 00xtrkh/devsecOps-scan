@@ -189,6 +189,55 @@ class TaskControllerTests {
     }
 
     @Test
+    void adminCanCreateTaskForAnotherUserButOrdinaryUserCannot() throws Exception {
+        register("alice");
+        register("bob");
+        String assigned = "{\"title\":\"À traiter\",\"description\":\"Labo\","
+            + "\"status\":\"TODO\",\"ownerUsername\":\"alice\"}";
+        var created = admin("POST", "/api/admin/tasks", assigned);
+        assertEquals(201, created.statusCode());
+        assertTrue(user("GET", "/api/tasks", null, "alice").body().contains("À traiter"));
+        assertFalse(user("GET", "/api/tasks", null, "bob").body().contains("À traiter"));
+        assertEquals(403, user("POST", "/api/admin/tasks", assigned, "alice").statusCode());
+    }
+
+    @Test
+    void adminCanReassignTaskAndUserCannot() throws Exception {
+        register("alice");
+        register("bob");
+        long id = id(user("POST", "/api/tasks", task("Transférable"), "alice").body());
+        String target = "{\"username\":\"bob\"}";
+        assertEquals(403, user("PUT", "/api/admin/tasks/" + id + "/assign", target, "alice").statusCode());
+        var updated = admin("PUT", "/api/admin/tasks/" + id + "/assign", target);
+        assertEquals(200, updated.statusCode());
+        assertTrue(updated.body().contains("\"ownerUsername\":\"bob\""));
+        assertEquals(404, user("GET", "/api/tasks/" + id, null, "alice").statusCode());
+        assertEquals(200, user("GET", "/api/tasks/" + id, null, "bob").statusCode());
+    }
+
+    @Test
+    void onlyAdminCanViewGlobalOverview() throws Exception {
+        register("alice");
+        register("bob");
+        user("POST", "/api/tasks", task("Ouverte"), "alice");
+        user("POST", "/api/tasks",
+            "{\"title\":\"Terminée\",\"description\":\"Labo\",\"status\":\"DONE\"}", "bob");
+        var overview = admin("GET", "/api/admin/overview", null);
+        assertEquals(200, overview.statusCode());
+        assertTrue(overview.body().contains("\"users\":3"));
+        assertTrue(overview.body().contains("\"tasks\":2"));
+        assertTrue(overview.body().contains("\"todo\":1"));
+        assertTrue(overview.body().contains("\"done\":1"));
+        assertEquals(403, user("GET", "/api/admin/overview", null, "alice").statusCode());
+    }
+
+    @Test
+    void assigningUnknownUserIsRejected() throws Exception {
+        assertEquals(400, admin("POST", "/api/admin/tasks",
+            "{\"title\":\"A\",\"ownerUsername\":\"missing\"}").statusCode());
+    }
+
+    @Test
     void laboratorySearchRemainsUnscopedForBeforeScenario() throws Exception {
         register("alice");
         register("bob");
