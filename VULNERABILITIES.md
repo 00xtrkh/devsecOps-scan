@@ -43,9 +43,9 @@ Dans la section suivante, `LabController.java`, `TaskController.java` et
   Gitleaks/Semgrep ; **présent seulement**, aucune authentification JWT
   n'utilise cette classe. Prévu : retirer la constante et utiliser un
   gestionnaire de secrets si une authentification est ajoutée.
-- **VULN-10** — `application.properties`, `docker-compose.yml` : secrets DB
-  et API fictifs en clair, **CWE-798**. Gitleaks ; **présents** dans les fichiers.
-  Prévu : injection à l'exécution depuis un magasin de secrets.
+- **VULN-10** — `application.properties`, `docker-compose.yml` : secrets DB,
+  API et admin fictifs en clair, **CWE-798**. Gitleaks ; **présents** dans les
+  fichiers. Prévu : injection à l'exécution depuis un magasin de secrets.
 - **VULN-11** — `application.properties` : Actuator exposé entièrement,
   **CWE-200**. Semgrep/règle de configuration ; **configuration active**.
   Prévu : limiter l'exposition aux endpoints strictement nécessaires.
@@ -62,6 +62,19 @@ Dans la section suivante, `LabController.java`, `TaskController.java` et
 - **VULN-15** — commit temporaire d'un token fictif : historique Git,
   **CWE-798**. Gitleaks avec scan d'historique ; **présent dans un ancien
   commit**. Prévu : rotation/révocation pour un vrai token et prévention.
+- **VULN-17** — `LabController.java`, recherche sans filtre de propriétaire :
+  divulgation de tâches entre comptes, **CWE-639**. Test d'intégration et
+  revue de code/Semgrep avec règle adaptée ; **exploitable par un utilisateur
+  authentifié** sans rôle admin. Prévu : ajouter une condition de propriété
+  dans une requête paramétrée et vérifier l'autorisation côté serveur.
+- **VULN-18** — `backend/src/main/java/ma/enset/taskslab/config/SecurityConfig.java` :
+  HTTP Basic sans TLS, CSRF désactivé, **CWE-319** pour le transport non
+  chiffré. Revue de configuration ; **actif sur loopback seulement**. Prévu :
+  HTTPS et mécanisme d'authentification adapté à une application déployée.
+
+Le stockage BCrypt de `LabUser.passwordHash` concerne seulement les comptes
+de l'application ; il ne corrige pas VULN-07 (`/api/hash`). La route
+`/actuator/**` reste volontairement publique dans `SecurityConfig.java`.
 
 ## Dépendances (versions intentionnelles, non malveillantes)
 

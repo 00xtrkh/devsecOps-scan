@@ -6,7 +6,9 @@
 
 Cette première partie fournit une application de gestion de tâches : React/Vite,
 API REST Spring Boot 4.1.0 (Java 17, Maven Wrapper) et PostgreSQL. H2 sert aux
-tests. Elle ne contient **aucun workflow CI/CD** à ce stade.
+tests. Inscription, connexion, rôles `USER` et `ADMIN`, tâches privées, recherche
+et gestion des utilisateurs sont disponibles. Elle ne contient **aucun workflow
+CI/CD** à ce stade.
 
 ## Prérequis
 
@@ -26,9 +28,37 @@ Ouvrir `http://127.0.0.1:5173`. L'API est à
 `docker compose down` ; les données de démonstration ne sont pas persistées.
 Sur une machine partagée, limiter l'accès au compte de laboratoire.
 
-Exemples de routes : `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`.
+### Utiliser l'application
+
+1. Cliquer sur **Inscrivez-vous** et créer un compte fictif. Une inscription
+   reçoit toujours le rôle `USER` ; identifiant de 3 à 32 caractères et mot
+   de passe de 8 caractères minimum.
+2. Se connecter, créer une tâche, puis la modifier ou la supprimer.
+   Un `USER` voit normalement seulement ses tâches.
+3. Pour tester le rôle `ADMIN`, se connecter avec `lab-admin` et le mot de
+   passe fictif `lab.admin.password` dans
+   `backend/src/main/resources/application.properties`. L'admin voit toutes
+   les tâches, la liste des comptes et peut changer leur rôle.
+4. La session front-end conserve les identifiants uniquement en mémoire et
+   utilise HTTP Basic à chaque requête. **Ne saisir aucun vrai mot de passe :
+   HTTP n'est pas chiffré sur ce labo.**
+
+Routes : `POST /api/auth/register` (publique), `GET /api/auth/me`,
+`GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`,
+`GET /api/admin/users` et `PUT /api/admin/users/{id}/role` (admin uniquement).
+Exemple de création via HTTP Basic :
+
+```sh
+curl -u 'compte-fictif:mot-de-passe-fictif' \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Essai","description":"Labo","status":"TODO"}' \
+  http://127.0.0.1:8080/api/tasks
+```
+
 Les routes expérimentales `GET /api/tasks/search`, `/api/diagnostic`,
 `/api/files`, `/api/template` et `/api/hash` sont volontairement vulnérables.
+Elles exigent un compte, mais cette authentification ne les rend **pas sûres**.
+En particulier, la recherche peut retourner les tâches d'autres utilisateurs.
 Ne les exposer à aucun réseau public.
 
 ## Construction et tests séparés
@@ -88,3 +118,25 @@ d'un tag ne garantit pas sa sûreté ou sa disponibilité future.
 - Hibernate 7 signale que **PostgreSQL 13 n'est plus une version prise en
   charge** (minimum annoncé : 14). La version 13 reste intentionnelle pour
   ce laboratoire ; le fonctionnement CRUD de base a été vérifié.
+
+## Extension authentification et rôles
+
+Cette extension conserve le tag `v0-vulnerable` comme référence initiale. Le
+backend utilise Spring Security et des mots de passe de comptes encodés avec
+BCrypt ; la route de démonstration MD5 (`/api/hash`) reste volontairement
+vulnérable mais **n'est pas utilisée pour l'authentification**. Les nouvelles
+vérifications ont donné les résultats suivants :
+
+- `./mvnw package` sur l'hôte : **10 tests réussis**, JAR construit.
+- Tests dans l'image Java 17 : **10 tests réussis**.
+- `npm ci --ignore-scripts` et `npm run build` : **réussis**.
+- `docker compose up -d --build` : démarrage réussi avec PostgreSQL 13.
+  Vérification HTTP locale : inscriptions `201`, création de tâche `201`,
+  liste des tâches `200`, accès à une tâche d'un autre compte `404`,
+  liste admin `200`, changement de rôle `200`, accès admin après promotion
+  `200`, interface front `200`. Le prévol CORS avec en-tête `Authorization`
+  a répondu `200`. Les conteneurs ont ensuite été arrêtés.
+
+Ces tests prouvent les parcours fonctionnels ; ils ne valident **pas** la
+sécurité de l'application. La recherche non limitée au propriétaire et les
+autres défauts de `VULNERABILITIES.md` restent intentionnels.
