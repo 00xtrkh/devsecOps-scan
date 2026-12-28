@@ -8,7 +8,8 @@ Cette première partie fournit une application de gestion de tâches : React/Vit
 API REST Spring Boot 4.1.0 (Java 17, Maven Wrapper) et PostgreSQL. H2 sert aux
 tests. Inscription, connexion, rôles `USER` et `ADMIN`, tâches privées, recherche
 et gestion des utilisateurs sont disponibles. Elle ne contient **aucun workflow
-CI/CD** à ce stade.
+de déploiement** : un pipeline GitHub Actions de build/test et dépôt du JAR
+du labo est décrit dans [`docs/ci-pipeline.md`](docs/ci-pipeline.md).
 
 L'analyse des menaces de la chaîne de développement et de livraison
 (partie 2) est dans [`docs/threat-model.md`](docs/threat-model.md).
@@ -200,3 +201,15 @@ pendant cette vérification. Les tests JUnit couvrent la création et la
 réattribution par admin, ainsi que le refus `403` pour `USER`.
 La recherche vulnérable entre comptes reste intentionnellement inchangée
 pour les scénarios « avant correction ».
+
+## Partie 3 : pipeline initial GitHub Actions
+
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) lance
+les tests JUnit et construit le JAR sous Java 17, ainsi que le build React
+avec `npm ci --ignore-scripts`. Il s'exécute sur les PR vers `main` et les
+push sur `main`. Le JAR et son checksum sont conservés 7 jours comme
+artefact **seulement après un push** sur `main`. Il ne déploie rien et
+n'utilise pas de secrets. La politique des PR, les permissions du jeton,
+les actions épinglées et les protections de branche encore à configurer
+côté GitHub sont détaillées dans [`docs/ci-pipeline.md`](docs/ci-pipeline.md).
+Les journaux distants ne pourront être examinés qu'après un push.

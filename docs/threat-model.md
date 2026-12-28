@@ -10,8 +10,9 @@
 - État actuel : dépôt Git hébergé sur GitHub, API Spring Boot/Java 17 avec Maven,
   React/Vite avec npm, PostgreSQL, tests JUnit, Dockerfiles et Docker Compose.
   Les artefacts construits localement sont notamment un JAR backend et des
-  images Docker. **Aucun workflow GitHub Actions ni livraison automatisée
-  n'est encore configuré** ; la CI/CD ci-dessous est un scénario de la partie 3.
+  images Docker. Depuis la partie 3, un workflow GitHub Actions de build/test
+  figure dans le dépôt, **sans déploiement ni publication d'image**.
+  Ses exécutions distantes restent à vérifier après push (`docs/ci-pipeline.md`).
 - Accès à l'application : navigateur → API JWT → base PostgreSQL. Les comptes
   de test sont fictifs. Le front garde le jeton en mémoire ; le serveur vérifie
   sa signature avec `LabJwtSecret.SECRET` puis lit le rôle en base.
@@ -34,17 +35,18 @@ Développeur (poste local)
   │ commits / PR / revue
   ▼
 Dépôt GitHub : source, pom.xml, package-lock.json, Dockerfiles, historique Git
-  │ checkout (CI prévue, non installée)
+  │ checkout (workflow présent, exécution distante non vérifiée ici)
   ▼
-Runner CI envisagé ── téléchargements ──► Maven Central / registre npm
-  │  tests JUnit, build Maven, npm ci --ignore-scripts, scans prévus
+Runner GitHub Actions ── téléchargements ──► Maven Central / registre npm
+  │  tests JUnit, build Maven, npm ci --ignore-scripts ; scans prévus
   │
-  ├──► JAR backend + bundle React ──► artefacts CI à conserver (futur)
+  ├──► JAR backend (push main seulement) ──► artefact Actions 7 jours
+  ├──► bundle React (vérification de build seulement)
   │
-  └──► construction Docker ──► images / registre (futur)
-                                 │
-                                 ▼
-                       Vérification intégrité/provenance puis livraison (future)
+  └──► construction Docker / registre (futurs)
+             │
+             ▼
+      Vérification de provenance puis livraison (futures)
 
 Aujourd'hui : build manuel ou docker compose up --build sur poste local
               → conteneurs API / front / PostgreSQL sur loopback.
@@ -84,16 +86,17 @@ d'installation mais ne garantit ni l'innocuité des paquets ni celle du build.
 1. **Poste / contributeur → GitHub** : commits, branches et PR. Contrôle
    d'accès au dépôt, revue, règles de branche et historique sont déterminants.
    Leur configuration distante n'a **pas** été auditée ici.
-2. **GitHub / PR → runner CI** *(future)* : une contribution non fiable devient
-   du code exécutable pendant tests, packaging ou build Docker. Séparer PR
-   non fiables et jobs disposant de secrets ou de droits d'écriture.
+2. **GitHub / PR → runner CI** : une contribution non fiable devient du code
+   exécutable pendant tests et packaging. Le workflow actuel ne donne ni
+   secrets ni droits d'écriture aux PR ; la construction Docker en CI et les
+   jobs privilégiés restent des scénarios futurs.
 3. **Runner → services externes** : résolution Maven/npm, téléchargement des
    actions GitHub et images de base, caches éventuels. Lockfiles et versions
    réduisent la dérive mais ne remplacent pas la vérification de provenance.
-4. **Runner / builder → registre et destinataire** *(futur)* : upload du JAR
-   et des images, accès aux jetons de publication, tags mutables, stockage et
-   récupération des artefacts. Il faut vérifier ce qui est **consommé**, pas
-   seulement ce qui a été produit.
+4. **Runner / builder → artefact Actions / registre et destinataire** :
+   upload du JAR après push sur `main` ; les images, jetons de publication et
+   la livraison restent futurs. Il faut vérifier ce qui est **consommé**,
+   pas seulement ce qui a été produit.
 5. **Navigateur / utilisateur → API → DB** *(actuel)* : JWT dans HTTP sans TLS,
    entrées de recherche et descriptions de tâche, endpoints `/api/admin/**`,
    accès SQL et exécution de commandes. La politique de rôle sur les routes
@@ -107,9 +110,9 @@ d'installation mais ne garantit ni l'innocuité des paquets ni celle du build.
 Priorisation qualitative : **P0** = impact élevé et chemin actuellement
 exposé, ou garde-fou indispensable *avant* d'activer la CI ; **P1** = risque
 significatif à contrôler dans les prochaines parties ; **P2** = à surveiller
-ou à documenter. « Actuel » indique une faiblesse de ce dépôt, « Futur »
-un scénario de CI/livraison non encore déployé. Les contrôles indiqués sont
-**proposés, pas mis en œuvre**.
+ou à documenter. « Actuel » indique un risque de ce dépôt, « Futur »
+un scénario de livraison non encore déployé. Certains contrôles de CI
+initiaux existent maintenant ; les autres sont **proposés, pas mis en œuvre**.
 
 | ID | Composant / frontière | STRIDE, scénario et impact | État / priorité | Contrôle prioritaire et preuve attendue |
 | --- | --- | --- | --- | --- |
@@ -118,12 +121,12 @@ un scénario de CI/livraison non encore déployé. Les contrôles indiqués sont
 | T03 | Source / API / DB | **T**ampering, **I**nformation disclosure, **E**levation : SQL concaténé dans la recherche permet une injection et l'absence de filtre de propriétaire révèle des tâches entre comptes. | Actuel ; P0 | Requêtes paramétrées et contrôle d'appartenance serveur ; tests avec deux comptes. Préserver la faille dans le scénario « avant correction ». Voir VULN-01 et VULN-17. |
 | T04 | Source / navigateur / API | **I**nformation disclosure, **E**levation : XSS stockée via la description HTML peut agir dans la session du navigateur ou intercepter des requêtes authentifiées ; une commande système ou une traversée de chemin peuvent exposer l'hôte du labo. | Actuel ; P0 | SAST (Semgrep), rendu texte/validation, suppression du shell et confinement des chemins ; tests négatifs. Voir VULN-02/03/13. |
 | T05 | Dépendances Maven/npm | **T**ampering, **E**levation : paquet compromis ou version vulnérable exécutée au build ou dans l'API ; les conditions réelles des CVE varient. | Actuel ; P1 | SCA sur `pom.xml` et `package-lock.json`, revue des versions/transitives et de l'exploitabilité, mises à jour contrôlées ; rapports Trivy/npm et décision motivée. |
-| T06 | Pipeline / PR non fiable | **E**levation, **I**nformation disclosure : un `pull_request_target`, un script de build ou une action non fiable exécute une PR avec secrets ou `GITHUB_TOKEN` en écriture. | Futur ; P0 avant CI | `pull_request` isolé sans secrets ni publication, permissions minimales explicites, aucun checkout de code PR non fiable dans un contexte privilégié ; revue YAML et essai PR. |
-| T07 | Actions, wrapper et environnement de build | **T**ampering, **S**poofing : action tierce ou image/tag mutable substitué, wrapper altéré ou cache empoisonné change le résultat d'un build. | Actuel en build local ; futur en CI ; P1 | Épingler actions par SHA complet, vérifier fournisseurs, contrôler wrapper et caches, images par digest et runner à privilèges réduits ; manifeste de versions/digests. |
+| T06 | Pipeline / PR non fiable | **E**levation, **I**nformation disclosure : un futur `pull_request_target`, script de build ou action non fiable pourrait exécuter une PR avec secrets ou `GITHUB_TOKEN` en écriture. | Risque de régression ; P0 | Workflow actuel en `pull_request`, sans secrets, `contents: read`, sans upload PR ; maintenir cette séparation et vérifier sur un run réel. |
+| T07 | Actions, wrapper et environnement de build | **T**ampering, **S**poofing : action tierce ou image/tag mutable substitué, wrapper altéré ou cache empoisonné change le résultat d'un build. | Actuel en build local et CI ; P1 | Actions officielles déjà épinglées par SHA ; vérifier fournisseurs, wrapper et caches, images par digest et runner à privilèges réduits ; manifeste de versions/digests. |
 | T08 | Docker / image | **E**levation, **I**nformation disclosure : build mono-étape/root et `COPY . .` conservent des fichiers et un faux secret dans l'image ; bases anciennes augmentent l'exposition. | Actuel ; P1 | Scan image/config, `.dockerignore`, multi-stage, utilisateur non privilégié et secrets hors couches ; inspection des couches et scan Trivy. Voir VULN-DOCKER-01/04. |
-| T09 | Artefact JAR / image / livraison | **T**ampering, **S**poofing : remplacement d'un artefact ou d'un tag après tests, sans lien vérifiable au commit et au workflow, fait livrer un binaire différent. | Futur pour publication ; absence actuelle de provenance ; P1 | Produire SBOM, digest et attestation/signature de provenance liés au commit, stockage protégé ; vérifier signature, identité et digest **avant déploiement**. |
+| T09 | Artefact JAR / image / livraison | **T**ampering, **S**poofing : remplacement d'un artefact ou d'un tag après tests, sans preuve vérifiable de provenance, fait consommer un binaire différent. | JAR Actions sans attestation ; livraison future ; P1 | Checksum présent mais insuffisant ; produire SBOM et attestation/signature liées au commit, puis vérifier signature, identité et digest **avant déploiement**. |
 | T10 | Journaux, résultats et responsabilités | **R**epudiation : changements de rôles, build, publication ou remplacement non attribuables ; journaux incomplets ou manipulables empêchent l'enquête. | Actuel pour l'app ; futur pour CI ; P2 | Conserver revues Git, traces des runs et publications, journal d'audit sans secrets avec rétention/contrôle d'accès ; exercice de traçabilité commit → artefact. |
-| T11 | Build et dépendances externes | **D**enial of service : indisponibilité/abus d'un registre, épuisement du runner ou paquet trop coûteux bloque tests et livraison. | Actuel en local ; futur en CI ; P2 | Timeouts, quotas, concurrence limitée, caches contrôlés, surveillance des échecs et procédure de reprise ; essai d'un build en panne de registre. |
+| T11 | Build et dépendances externes | **D**enial of service : indisponibilité/abus d'un registre, épuisement du runner ou paquet trop coûteux bloque tests et livraison. | Actuel en local et CI ; P2 | Timeouts CI présents ; compléter par quotas, surveillance des échecs et procédure de reprise ; essai d'un build en panne de registre. |
 
 **STRIDE** : S = usurpation, T = altération, R = répudiation,
 I = divulgation, D = déni de service, E = élévation de privilèges.
@@ -131,14 +134,14 @@ Cette matrice décrit des scénarios de risque, pas des incidents observés.
 
 ## 6. Contrôles à prioriser et critères de vérification
 
-1. **Avant toute CI (P0)** : protéger la branche et les revues ; définir
-   `permissions: contents: read` par défaut dans les futurs workflows et
-   élever les droits seulement pour le job nécessaire ; ne pas donner de
-   secrets aux PR non fiables. Épingler les actions par SHA complet et revoir
-   les événements déclencheurs. Vérifier les règles GitHub et le YAML réel.
-2. **Dès le pipeline initial (P1)** : compiler/tester le JAR, installer le
-   front par `npm ci --ignore-scripts`, exécuter Gitleaks, Semgrep et la SCA
-   Maven/npm, puis scanner Dockerfiles et images. Conserver les rapports,
+1. **CI initiale (P0)** : droits `contents: read`, PR sans secrets ni upload,
+   actions épinglées par SHA complet dans le workflow. **À faire côté GitHub** :
+   protéger la branche, exiger les revues et contrôles ; vérifier les règles
+   du dépôt et les runs réels avant d'ajouter tout job privilégié.
+2. **Contrôles de sécurité suivants (P1)** : le pipeline compile et teste
+   le JAR et construit le front via `npm ci --ignore-scripts`. Ajouter
+   Gitleaks, Semgrep, SCA Maven/npm, puis scanner Dockerfiles et images.
+   Conserver les rapports,
    distinguer détection, chemin exposé et exploitation démontrée ; bloquer
    selon une politique documentée (le labo sert d'abord de baseline).
 3. **Avant toute livraison (P1)** : produire SBOM et métadonnées de build,
@@ -151,9 +154,9 @@ Cette matrice décrit des scénarios de risque, pas des incidents observés.
    et limiter la surface Actuator/CORS. Aucun de ces correctifs n'est appliqué
    ici afin de préserver le scénario pédagogique « avant/après ».
 
-**Risque résiduel actuel : élevé** malgré le binding local, car les
-vulnérabilités sont intentionnelles et la chaîne de livraison n'a ni pipeline
-ni preuve de provenance. Les étapes suivantes devront consigner les résultats
+**Risque résiduel actuel : élevé** malgré le binding local et la CI initiale,
+car les vulnérabilités sont intentionnelles et la chaîne de livraison n'a pas
+de preuve de provenance. Les étapes suivantes devront consigner les résultats
 de scans, les décisions de traitement et les vérifications effectuées, sans
 présenter les contrôles proposés dans ce document comme déjà opérationnels.
 
