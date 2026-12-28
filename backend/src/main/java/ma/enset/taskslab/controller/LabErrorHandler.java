@@ -5,9 +5,11 @@ import java.io.StringWriter;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class LabErrorHandler {
@@ -16,7 +18,9 @@ public class LabErrorHandler {
     public ResponseEntity<Map<String, String>> expose(Exception exception) {
         StringWriter trace = new StringWriter();
         exception.printStackTrace(new PrintWriter(trace));
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+        HttpStatusCode status = exception instanceof ResponseStatusException response
+            ? response.getStatusCode() : HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status)
             .body(Map.of("error", exception.toString(), "stackTrace", trace.toString()));
     }
 }
