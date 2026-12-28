@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:13.0
+    environment:
+      POSTGRES_DB: tasklab
+      POSTGRES_USER: tasklab
+      # VULN-10 : mot de passe fictif en clair, labo uniquement.
+      POSTGRES_PASSWORD: 48fc561cae668c60495ee5b2d1c90c0bb6a3690caec6d1d7
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tasklab -d tasklab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/tasklab
+    ports:
+      - "127.0.0.1:8080:8080"
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:5173:80"
