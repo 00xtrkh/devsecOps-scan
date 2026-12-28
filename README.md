@@ -39,17 +39,25 @@ Sur une machine partagée, limiter l'accès au compte de laboratoire.
    passe fictif `lab.admin.password` dans
    `backend/src/main/resources/application.properties`. L'admin voit toutes
    les tâches, la liste des comptes et peut changer leur rôle.
-4. La session front-end conserve les identifiants uniquement en mémoire et
-   utilise HTTP Basic à chaque requête. **Ne saisir aucun vrai mot de passe :
-   HTTP n'est pas chiffré sur ce labo.**
+4. Le mot de passe sert uniquement à `POST /api/auth/login`. L'API renvoie
+   un JWT signé avec `LabJwtSecret.SECRET`, valide une heure. Le front garde le
+   jeton en mémoire et l'envoie ensuite dans `Authorization: Bearer ...`.
+   Une actualisation de la page demande une nouvelle connexion ; la
+   déconnexion côté front ne révoque pas un jeton déjà émis.
+   **Ne saisir aucun vrai mot de passe : HTTP n'est pas chiffré sur ce labo.**
 
-Routes : `POST /api/auth/register` (publique), `GET /api/auth/me`,
+Routes : `POST /api/auth/register` et `POST /api/auth/login` (publiques),
+`GET /api/auth/me`,
 `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}`,
 `GET /api/admin/users` et `PUT /api/admin/users/{id}/role` (admin uniquement).
-Exemple de création via HTTP Basic :
+Exemple de connexion et de création via JWT (valeurs fictives uniquement) :
 
 ```sh
-curl -u 'compte-fictif:mot-de-passe-fictif' \
+curl -H 'Content-Type: application/json' \
+  -d '{"username":"compte-fictif","password":"mot-de-passe-fictif"}' \
+  http://127.0.0.1:8080/api/auth/login
+# Copier la valeur "token" de la réponse dans la variable JWT de votre shell.
+curl -H "Authorization: Bearer $JWT" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Essai","description":"Labo","status":"TODO"}' \
   http://127.0.0.1:8080/api/tasks
@@ -88,6 +96,10 @@ des paquets malveillants. Ne pas installer `axios` 1.14.1 ou 0.30.4 ni
   générés pour le labo : **ils ne donnent accès à aucun service réel**.
 - La variable `VITE_API_KEY` est intentionnellement intégrée au bundle client ;
   elle n'assure aucune authentification.
+- Le JWT est signé et vérifié côté backend avec la constante fictive dans
+  `backend/src/main/java/ma/enset/taskslab/config/LabJwtSecret.java`.
+  Le front ne reçoit **jamais la clé de signature**, seulement un jeton.
+  Cette clé codée en dur est une faiblesse pédagogique active.
 - Le token fictif du scénario Git est présent dans un commit puis supprimé au
   commit suivant. **Supprimer un fichier d'un commit ultérieur n'efface pas le
   secret de l'historique**. Ne jamais reproduire cette méthode avec une vraie clé.
@@ -140,3 +152,24 @@ vérifications ont donné les résultats suivants :
 Ces tests prouvent les parcours fonctionnels ; ils ne valident **pas** la
 sécurité de l'application. La recherche non limitée au propriétaire et les
 autres défauts de `VULNERABILITIES.md` restent intentionnels.
+
+## Extension JWT et découpage du front-end
+
+Le point d'entrée `frontend/src/main.jsx` ne fait que monter `App.jsx`.
+`frontend/src/api/client.js` contient les appels HTTP ; les formulaires,
+la liste des tâches et la vue admin se trouvent sous `frontend/src/components/`.
+Le backend vérifie la signature et l'expiration du JWT, puis lit le rôle
+actuel depuis PostgreSQL à chaque requête. L'ancienne connexion HTTP Basic
+est supprimée. La constante `LabJwtSecret.SECRET` est désormais réellement
+utilisée, tout en restant volontairement exposée dans le code du labo.
+
+Vérifications de cette extension :
+
+- `./mvnw package` et tests dans l'image Java 17 : **11 tests réussis**
+  dans chaque environnement.
+- `npm ci --ignore-scripts` puis `npm run build` : **réussis**.
+- `docker compose up -d --build` : **réussi**. Avec PostgreSQL en local :
+  inscription `201`, connexion JWT `200`, requête sans jeton `401`,
+  `/api/auth/me` `200`, création de tâche `201`, liste `200`, signature
+  altérée `401`, connexion/liste admin `200`, page front `200`, prévol
+  navigateur CORS `200`. Les conteneurs ont ensuite été arrêtés.

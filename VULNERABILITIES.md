@@ -39,20 +39,20 @@ Dans la section suivante, `LabController.java`, `TaskController.java` et
 - **VULN-08** — `LabErrorHandler.java`, traces HTTP : divulgation
   d'informations, **CWE-209**. Semgrep ; **configuration active**. Prévu :
   erreur générique côté client, traces uniquement dans les journaux protégés.
-- **VULN-09** — `LabJwtSecret.java` : JWT fictif codé en dur, **CWE-798**.
-  Gitleaks/Semgrep ; **présent seulement**, aucune authentification JWT
-  n'utilise cette classe. Prévu : retirer la constante et utiliser un
-  gestionnaire de secrets si une authentification est ajoutée.
+- **VULN-09** — `LabJwtSecret.java` et `JwtService.java` : clé de signature
+  JWT fictive codée en dur, **CWE-798 / CWE-321**. Gitleaks/Semgrep ;
+  **utilisée réellement pour signer et vérifier les jetons HS256**. Prévu :
+  retirer la constante et utiliser un gestionnaire de secrets avec rotation.
 - **VULN-10** — `application.properties`, `docker-compose.yml` : secrets DB,
   API et admin fictifs en clair, **CWE-798**. Gitleaks ; **présents** dans les
   fichiers. Prévu : injection à l'exécution depuis un magasin de secrets.
 - **VULN-11** — `application.properties` : Actuator exposé entièrement,
   **CWE-200**. Semgrep/règle de configuration ; **configuration active**.
   Prévu : limiter l'exposition aux endpoints strictement nécessaires.
-- **VULN-12** — `frontend/.env`, `frontend/src/main.jsx` : clé fictive dans
+- **VULN-12** — `frontend/.env`, `frontend/src/api/client.js` : clé fictive dans
   un bundle client, **CWE-200**. Gitleaks et inspection du bundle ;
   **présente côté navigateur**. Prévu : ne pas placer de secret dans `VITE_`.
-- **VULN-13** — `frontend/src/main.jsx` : `dangerouslySetInnerHTML`,
+- **VULN-13** — `frontend/src/components/TaskList.jsx` : `dangerouslySetInnerHTML`,
   XSS stockée, **CWE-79**. Semgrep ; **chemin exposé** depuis la description
   sauvegardée. Prévu : rendu texte React sans HTML non fiable.
 - **VULN-14** — `backend/src/main/resources/lab-private.pem` : clé privée
@@ -68,9 +68,14 @@ Dans la section suivante, `LabController.java`, `TaskController.java` et
   authentifié** sans rôle admin. Prévu : ajouter une condition de propriété
   dans une requête paramétrée et vérifier l'autorisation côté serveur.
 - **VULN-18** — `backend/src/main/java/ma/enset/taskslab/config/SecurityConfig.java` :
-  HTTP Basic sans TLS, CSRF désactivé, **CWE-319** pour le transport non
+  JWT transmis sans TLS, CSRF désactivé, **CWE-319** pour le transport non
   chiffré. Revue de configuration ; **actif sur loopback seulement**. Prévu :
-  HTTPS et mécanisme d'authentification adapté à une application déployée.
+  HTTPS, politique CORS stricte et gestion des jetons adaptée au déploiement.
+- **VULN-19** — `frontend/src/App.jsx`, `JwtService.java` : la déconnexion
+  supprime uniquement le JWT de la mémoire du navigateur ; un jeton déjà
+  émis reste valide jusqu'à son expiration (une heure), **CWE-613**.
+  Test d'intégration/revue ; **actif**. Prévu : mécanisme de révocation ou
+  durée plus courte selon les besoins.
 
 Le stockage BCrypt de `LabUser.passwordHash` concerne seulement les comptes
 de l'application ; il ne corrige pas VULN-07 (`/api/hash`). La route
