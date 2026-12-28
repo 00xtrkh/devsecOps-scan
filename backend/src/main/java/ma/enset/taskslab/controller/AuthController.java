@@ -3,6 +3,7 @@ package ma.enset.taskslab.controller;
 import java.security.Principal;
 import java.util.List;
 
+import ma.enset.taskslab.config.JwtService;
 import ma.enset.taskslab.model.LabUser;
 import ma.enset.taskslab.model.Role;
 import ma.enset.taskslab.repository.LabUserRepository;
@@ -23,13 +24,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
     private final LabUserRepository users;
     private final PasswordEncoder passwords;
+    private final JwtService jwt;
 
-    public AuthController(LabUserRepository users, PasswordEncoder passwords) {
+    public AuthController(LabUserRepository users, PasswordEncoder passwords, JwtService jwt) {
         this.users = users;
         this.passwords = passwords;
+        this.jwt = jwt;
     }
 
     public record Registration(String username, String password) {}
+    public record Login(String username, String password) {}
+    public record LoginResponse(String token, AccountView account) {}
     public record RoleChange(Role role) {}
     public record AccountView(Long id, String username, Role role) {
         static AccountView from(LabUser account) {
@@ -52,6 +57,19 @@ public class AuthController {
         account.setPasswordHash(passwords.encode(input.password()));
         account.setRole(Role.USER);
         return AccountView.from(users.save(account));
+    }
+
+    @PostMapping("/auth/login")
+    public LoginResponse login(@RequestBody Login input) {
+        if (input.username() == null || input.password() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
+        LabUser account = users.findByUsername(input.username())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+        if (!passwords.matches(input.password(), account.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
+        return new LoginResponse(jwt.issue(account.getUsername()), AccountView.from(account));
     }
 
     @GetMapping("/auth/me")

@@ -4,11 +4,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import ma.enset.taskslab.config.JwtService;
 import ma.enset.taskslab.model.LabUser;
 import ma.enset.taskslab.model.Role;
 import ma.enset.taskslab.repository.LabUserRepository;
@@ -31,15 +32,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TaskControllerTests {
     private static final String TEST_PASSWORD = "9505703d1ec9909ad0e8f725a0aeaea1";
     private final HttpClient client = HttpClient.newHttpClient();
+    private final Map<String, String> tokens = new HashMap<>();
 
     @Autowired TaskRepository tasks;
     @Autowired LabUserRepository users;
     @Autowired PasswordEncoder passwords;
+    @Autowired JwtService jwt;
     @LocalServerPort int port;
     @Value("${lab.admin.password}") String adminPassword;
 
     @BeforeEach
     void reset() {
+        tokens.clear();
         tasks.deleteAll();
         users.deleteAll();
         LabUser admin = new LabUser();
@@ -49,14 +53,10 @@ class TaskControllerTests {
         users.save(admin);
     }
 
-    private HttpResponse<String> request(String method, String path, String json, String username, String password)
+    private HttpResponse<String> request(String method, String path, String json, String token)
         throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
-        if (username != null) {
-            String token = Base64.getEncoder().encodeToString(
-                (username + ":" + password).getBytes(StandardCharsets.UTF_8));
-            builder.header("Authorization", "Basic " + token);
-        }
+        if (token != null) builder.header("Authorization", "Bearer " + token);
         if (json != null) builder.header("Content-Type", "application/json");
         builder.method(method, json == null ? HttpRequest.BodyPublishers.noBody()
             : HttpRequest.BodyPublishers.ofString(json));
@@ -65,15 +65,27 @@ class TaskControllerTests {
 
     private HttpResponse<String> register(String username) throws Exception {
         return request("POST", "/api/auth/register",
-            "{\"username\":\"" + username + "\",\"password\":\"" + TEST_PASSWORD + "\"}", null, null);
+            "{\"username\":\"" + username + "\",\"password\":\"" + TEST_PASSWORD + "\"}", null);
+    }
+
+    private String token(String username, String password) throws Exception {
+        if (tokens.containsKey(username)) return tokens.get(username);
+        var response = request("POST", "/api/auth/login",
+            "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}", null);
+        assertEquals(200, response.statusCode(), response.body());
+        Matcher matcher = Pattern.compile("\"token\":\"([^\"]+)\"").matcher(response.body());
+        assertTrue(matcher.find());
+        String value = matcher.group(1);
+        tokens.put(username, value);
+        return value;
     }
 
     private HttpResponse<String> user(String method, String path, String body, String username) throws Exception {
-        return request(method, path, body, username, TEST_PASSWORD);
+        return request(method, path, body, token(username, TEST_PASSWORD));
     }
 
     private HttpResponse<String> admin(String method, String path, String body) throws Exception {
-        return request(method, path, body, "lab-admin", adminPassword);
+        return request(method, path, body, token("lab-admin", adminPassword));
     }
 
     private long id(String json) {
@@ -91,6 +103,7 @@ class TaskControllerTests {
         var created = register("alice");
         assertEquals(201, created.statusCode());
         assertTrue(created.body().contains("\"role\":\"USER\""));
+        assertEquals("alice", jwt.verifyAndGetUsername(token("alice", TEST_PASSWORD)));
         var me = user("GET", "/api/auth/me", null, "alice");
         assertEquals(200, me.statusCode());
         assertTrue(me.body().contains("\"username\":\"alice\""));
@@ -99,9 +112,21 @@ class TaskControllerTests {
 
     @Test
     void anonymousAndInvalidCredentialsCannotListTasks() throws Exception {
-        assertEquals(401, request("GET", "/api/tasks", null, null, null).statusCode());
+        assertEquals(401, request("GET", "/api/tasks", null, null).statusCode());
         register("alice");
-        assertEquals(401, request("GET", "/api/tasks", null, "alice", "wrong").statusCode());
+        assertEquals(401, request("POST", "/api/auth/login",
+            "{\"username\":\"alice\",\"password\":\"wrong\"}", null).statusCode());
+        assertEquals(401, request("GET", "/api/tasks", null, "not-a-jwt").statusCode());
+    }
+
+    @Test
+    void modifiedJwtSignatureIsRejected() throws Exception {
+        register("alice");
+        String valid = token("alice", TEST_PASSWORD);
+        String[] parts = valid.split("\\.");
+        String changed = parts[0] + "." + parts[1] + "."
+            + (parts[2].startsWith("A") ? "B" : "A") + parts[2].substring(1);
+        assertEquals(401, request("GET", "/api/tasks", null, changed).statusCode());
     }
 
     @Test
