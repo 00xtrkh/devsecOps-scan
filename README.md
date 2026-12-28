@@ -10,6 +10,9 @@ tests. Inscription, connexion, rôles `USER` et `ADMIN`, tâches privées, reche
 et gestion des utilisateurs sont disponibles. Elle ne contient **aucun workflow
 CI/CD** à ce stade.
 
+L'analyse des menaces de la chaîne de développement et de livraison
+(partie 2) est dans [`docs/threat-model.md`](docs/threat-model.md).
+
 ## Prérequis
 
 - Docker et Docker Compose pour l'ensemble de l'application.
