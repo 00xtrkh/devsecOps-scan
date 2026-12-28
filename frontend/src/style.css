@@ -38,6 +38,10 @@ header { min-height: 5rem; display: flex; align-items: center; justify-content: 
 .actions { flex-wrap: wrap; }
 .edit-form { display: grid; gap: .75rem; }
 .users-panel { margin-top: 1.5rem; }
+.overview { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .8rem; margin-top: 1.5rem; }
+.metric { display: grid; gap: .5rem; background: white; border: 1px solid #e6eaf2; border-radius: .8rem; padding: 1rem; }
+.metric strong { font-size: 1.8rem; color: #335cce; }
+.assignee-label { max-width: 16rem; margin: .8rem 0; }
 .user-list li { display: flex; align-items: center; gap: 1rem; padding: .65rem 0; border-top: 1px solid #edf0f6; }
 .user-list li span:first-child { flex: 1; }
 .small { font-size: .8rem; }
@@ -46,6 +50,7 @@ header { min-height: 5rem; display: flex; align-items: center; justify-content: 
 .notice { color: #267048; }
 .disclaimer { color: #a04b31; font-size: .8rem; text-align: center; margin: 2rem auto; }
 @media (max-width: 740px) {
+  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .columns { grid-template-columns: 1fr; }
   .search-row { flex-wrap: wrap; }
   .search-row input { flex-basis: 100%; }

@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function TaskList({
-  tasks, isAdmin, edit, search, onEdit, onSave, onDelete,
+  tasks, isAdmin, users, edit, search, onEdit, onSave, onDelete, onAssign,
   onSearchChange, onSearch, onClear, onRefresh
 }) {
   return <section className="panel task-panel">
@@ -31,7 +31,13 @@ export default function TaskList({
       </div> : <>
         <div className="section-heading"><strong>{task.title || '(Sans titre)'}</strong>
           <span className="status">{task.status || 'Aucun statut'}</span></div>
-        {isAdmin && <p className="muted small">Propriétaire : {task.ownerUsername}</p>}
+        {isAdmin && <label className="assignee-label">Attribuée à
+          <select aria-label={`Responsable de ${task.title || 'la tâche'}`}
+            value={task.ownerUsername || ''}
+            onChange={event => onAssign(task.id, event.target.value)}>
+            {users.map(user => <option key={user.id} value={user.username}>{user.username}</option>)}
+          </select>
+        </label>}
         {/* VULN-13 : description HTML non filtrée (XSS stockée). */}
         <div className="description" dangerouslySetInnerHTML={{ __html: task.description || '' }} />
         <div className="actions"><button className="secondary" onClick={() => onEdit({ ...task })}>Modifier</button>

@@ -21,3 +21,7 @@ export const searchTasks = (token, term) => api.get('/tasks/search', {
 export const listUsers = token => api.get('/admin/users', bearer(token));
 export const changeUserRole = (token, user, role) =>
   api.put(`/admin/users/${user.id}/role`, { role }, bearer(token));
+export const adminOverview = token => api.get('/admin/overview', bearer(token));
+export const createAssignedTask = (token, task) => api.post('/admin/tasks', task, bearer(token));
+export const assignTask = (token, id, username) =>
+  api.put(`/admin/tasks/${id}/assign`, { username }, bearer(token));

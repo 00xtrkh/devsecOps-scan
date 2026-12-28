@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { orderBy } from 'lodash';
 import {
   register, login, currentAccount, listTasks, createTask, updateTask,
-  deleteTask, searchTasks, listUsers, changeUserRole
+  deleteTask, searchTasks, listUsers, changeUserRole, adminOverview,
+  createAssignedTask, assignTask
 } from './api/client.js';
 import AuthForm from './components/AuthForm.jsx';
 import Dashboard from './components/Dashboard.jsx';
@@ -13,6 +14,8 @@ export default function App() {
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [tasks, setTasks] = useState([]);
   const [users, setUsers] = useState([]);
+  const [overview, setOverview] = useState(null);
+  const [assignee, setAssignee] = useState('');
   const [draft, setDraft] = useState({ title: '', description: '', status: 'TODO' });
   const [edit, setEdit] = useState(null);
   const [search, setSearch] = useState('');
@@ -25,10 +28,14 @@ export default function App() {
       const result = await listTasks(account.token);
       setTasks(orderBy(result.data, ['id'], ['desc']));
       if (account.role === 'ADMIN') {
-        const members = await listUsers(account.token);
+        const [members, summary] = await Promise.all([
+          listUsers(account.token), adminOverview(account.token)
+        ]);
         setUsers(members.data);
+        setOverview(summary.data);
       } else {
         setUsers([]);
+        setOverview(null);
       }
       setError('');
     } catch {
@@ -46,6 +53,7 @@ export default function App() {
       if (mode === 'register') await register(credentials);
       const result = await login(credentials);
       const account = await currentAccount(result.data.token);
+      setAssignee(account.data.username);
       setSession({ ...account.data, token: result.data.token });
       setCredentials({ username: '', password: '' });
     } catch {
@@ -58,7 +66,11 @@ export default function App() {
   async function add(event) {
     event.preventDefault();
     try {
-      await createTask(session.token, draft);
+      if (session.role === 'ADMIN') {
+        await createAssignedTask(session.token, { ...draft, ownerUsername: assignee });
+      } else {
+        await createTask(session.token, draft);
+      }
       setDraft({ title: '', description: '', status: 'TODO' });
       setNotice('Tâche ajoutée.');
       await refresh();
@@ -112,10 +124,22 @@ export default function App() {
     }
   }
 
+  async function assign(id, username) {
+    try {
+      await assignTask(session.token, id, username);
+      setNotice(`Tâche attribuée à ${username}.`);
+      await refresh();
+    } catch {
+      setError('Attribution impossible.');
+    }
+  }
+
   function logout() {
     setSession(null);
     setTasks([]);
     setUsers([]);
+    setOverview(null);
+    setAssignee('');
     setError('');
     setNotice('');
   }
@@ -126,11 +150,12 @@ export default function App() {
       setError('');
     }} />;
 
-  return <Dashboard session={session} tasks={tasks} users={users} draft={draft}
+  return <Dashboard session={session} tasks={tasks} users={users}
+    overview={overview} assignee={assignee} draft={draft}
     edit={edit} search={search} error={error} notice={notice}
     onLogout={logout} onDraftChange={setDraft} onAdd={add}
     onEdit={setEdit} onSave={save} onDelete={remove}
     onSearchChange={setSearch} onSearch={find}
     onClear={() => { setSearch(''); refresh(); }} onRefresh={() => refresh()}
-    onChangeRole={changeRole} />;
+    onChangeRole={changeRole} onAssigneeChange={setAssignee} onAssign={assign} />;
 }
