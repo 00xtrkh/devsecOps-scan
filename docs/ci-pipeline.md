@@ -20,6 +20,10 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   règles locales, rapport de vulnérabilités connues et artefact
   `semgrep-summary-<SHA>` sans extrait de source. Voir
   [`sast-semgrep.md`](sast-semgrep.md). Le JAR reste limité au push sur `main`.
+- La partie 5 ajoute `Gitleaks / new commits` : le job bloque une nouvelle
+  occurrence de secret sur les commits d'une PR ou sur le HEAD poussé vers
+  `main`, sans bloquer chaque run sur l'historique fictif déjà présent.
+  Voir [`secrets-gitleaks.md`](secrets-gitleaks.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.
@@ -45,20 +49,20 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 
 ## Mesures restantes / limites
 
-- **Protection de branche côté GitHub, à configurer et vérifier** : dans
-  *Settings → Rules → Rulesets* (ou *Branches* si disponible), protéger
-  `main`, exiger une PR et au moins une revue, interdire les push directs et
-  exiger les contrôles `Java 17 / JUnit / JAR` et
-  `React / production build` et `Semgrep / lab baseline`. Vérifier les noms
-  exacts des checks après une première exécution et que la règle s'applique
-  aux administrateurs
-  selon la politique du groupe. Ce réglage distant **n'est pas contenu**
-  dans le commit et n'a pas été appliqué ici.
+- **Protection de branche côté GitHub** : le ruleset distant actif
+  `Protect main - lab CI` cible la branche par défaut (`main`), exige une
+  PR et les contrôles `Java 17 / JUnit / JAR`,
+  `React / production build`, `Semgrep / lab baseline`, interdit
+  suppressions et force-pushs, sans exception explicite. **Zéro approbation
+  requise** pour l'instant : le seul auteur ne peut approuver sa propre PR.
+  La nouvelle vérification Gitleaks devra être ajoutée aux checks requis
+  dès qu'un premier run l'aura publiée, puis vérifiée sur une PR. Cette
+  configuration distante n'est pas portée par ce commit Git.
 - La politique de permissions de l'organisation et du dépôt doit également
   être vérifiée dans les paramètres Actions ; les permissions explicites du
   workflow constituent seulement une restriction locale à ce fichier.
 - Un SHA-256 local et un nom contenant le commit ne constituent pas une
-  attestation de provenance. Les scans Gitleaks/SCA/Trivy, le SBOM, la signature
+  attestation de provenance. Les scans SCA/Trivy, le SBOM, la signature
   des artefacts, vérification côté consommateur et décision de livraison
   seront traités dans les parties ultérieures. Les dépendances et failles
   **volontaires** restent inchangées (`VULNERABILITIES.md`).
@@ -67,7 +71,7 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   interne privilégié, ni permissions d'écriture. Le JAR uploadé après push
   sur `main` reste un **artefact du labo**, non un paquet de production.
 
-## Vérification sur GitHub après push (non effectuée localement)
+## Vérification sur GitHub
 
 1. Ouvrir *Actions → Build and test (local lab)* et choisir un run de PR :
    vérifier les étapes checkout, Java/Node/Python, les tests JUnit, les deux
@@ -80,7 +84,10 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
    comparaison avec le checksum joint au même artefact.
 4. Relever l'URL du run, le SHA du commit, la durée, les éventuelles erreurs
    et la capture des contrôles requis dans le compte rendu du groupe.
-   **Aucun journal de run distant n'est revendiqué par ce document.**
+   Le run `52416406661` sur `main` (commit `afba0e1`) a été observé
+   réussi avec trois jobs, **15 tests JUnit** et les artefacts JAR et
+   résumé Semgrep. Le job Gitleaks est une modification ultérieure, non
+   incluse dans ce run. Une exécution PR reste à capturer.
 
 Commandes de reproduction locale (sans déploiement) :
 

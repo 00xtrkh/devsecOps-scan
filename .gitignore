@@ -4,3 +4,4 @@ frontend/dist/
 *.log
 Projet2_CCN.pdf
 /end_result/
+__pycache__/
