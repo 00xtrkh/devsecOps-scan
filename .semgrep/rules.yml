@@ -1,0 +1,54 @@
+rules:
+  - id: lab-java-sql-string-concatenation
+    languages: [java]
+    severity: HIGH
+    message: "SQL is built with string concatenation; use bound parameters and check task ownership."
+    metadata:
+      cwe: "CWE-89"
+      lab: "VULN-01"
+    patterns:
+      - pattern: |
+          String $SQL = $PREFIX + $INPUT + $SUFFIX;
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: "(?i).*sql.*"
+
+  - id: lab-java-shell-command
+    languages: [java]
+    severity: HIGH
+    message: "Shell execution needs review; remove the shell and validate the diagnostic input."
+    metadata:
+      cwe: "CWE-78"
+      lab: "VULN-02"
+    pattern: |
+      Runtime.getRuntime().exec(new String[] { "sh", "-c", $COMMAND })
+
+  - id: lab-java-unbounded-file-read
+    languages: [java]
+    severity: HIGH
+    message: "Resolved file path needs a canonical allowlist check before reading."
+    metadata:
+      cwe: "CWE-22"
+      lab: "VULN-03"
+    pattern: |
+      Files.readString(Path.of("lab-files").resolve($NAME))
+
+  - id: lab-java-md5
+    languages: [java]
+    severity: MEDIUM
+    message: "MD5 is unsuitable for password hashing; review the context and use a password KDF."
+    metadata:
+      cwe: "CWE-327"
+      lab: "VULN-07"
+    pattern: |
+      MessageDigest.getInstance("MD5")
+
+  - id: lab-react-raw-html
+    languages: [javascript]
+    severity: HIGH
+    message: "Untrusted HTML in dangerouslySetInnerHTML may cause stored XSS; render text or sanitize."
+    metadata:
+      cwe: "CWE-79"
+      lab: "VULN-13"
+    pattern: |
+      <$TAG dangerouslySetInnerHTML={{ __html: $CONTENT }} />
