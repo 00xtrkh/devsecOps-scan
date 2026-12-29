@@ -38,7 +38,7 @@ Dépôt GitHub : source, pom.xml, package-lock.json, Dockerfiles, historique Git
   │ checkout (workflow présent, exécution distante non vérifiée ici)
   ▼
 Runner GitHub Actions ── téléchargements ──► Maven Central / registre npm
-  │  tests JUnit, build Maven, npm ci --ignore-scripts ; scans prévus
+  │  tests JUnit, build Maven, npm ci --ignore-scripts ; Semgrep (rapport)
   │
   ├──► JAR backend (push main seulement) ──► artefact Actions 7 jours
   ├──► bundle React (vérification de build seulement)
@@ -121,7 +121,7 @@ initiaux existent maintenant ; les autres sont **proposés, pas mis en œuvre**.
 | T03 | Source / API / DB | **T**ampering, **I**nformation disclosure, **E**levation : SQL concaténé dans la recherche permet une injection et l'absence de filtre de propriétaire révèle des tâches entre comptes. | Actuel ; P0 | Requêtes paramétrées et contrôle d'appartenance serveur ; tests avec deux comptes. Préserver la faille dans le scénario « avant correction ». Voir VULN-01 et VULN-17. |
 | T04 | Source / navigateur / API | **I**nformation disclosure, **E**levation : XSS stockée via la description HTML peut agir dans la session du navigateur ou intercepter des requêtes authentifiées ; une commande système ou une traversée de chemin peuvent exposer l'hôte du labo. | Actuel ; P0 | SAST (Semgrep), rendu texte/validation, suppression du shell et confinement des chemins ; tests négatifs. Voir VULN-02/03/13. |
 | T05 | Dépendances Maven/npm | **T**ampering, **E**levation : paquet compromis ou version vulnérable exécutée au build ou dans l'API ; les conditions réelles des CVE varient. | Actuel ; P1 | SCA sur `pom.xml` et `package-lock.json`, revue des versions/transitives et de l'exploitabilité, mises à jour contrôlées ; rapports Trivy/npm et décision motivée. |
-| T06 | Pipeline / PR non fiable | **E**levation, **I**nformation disclosure : un futur `pull_request_target`, script de build ou action non fiable pourrait exécuter une PR avec secrets ou `GITHUB_TOKEN` en écriture. | Risque de régression ; P0 | Workflow actuel en `pull_request`, sans secrets, `contents: read`, sans upload PR ; maintenir cette séparation et vérifier sur un run réel. |
+| T06 | Pipeline / PR non fiable | **E**levation, **I**nformation disclosure : un futur `pull_request_target`, script de build ou action non fiable pourrait exécuter une PR avec secrets ou `GITHUB_TOKEN` en écriture. | Risque de régression ; P0 | Workflow actuel en `pull_request`, sans secrets, `contents: read`, sans JAR/image sur PR (résumé Semgrep seulement) ; maintenir cette séparation et vérifier sur un run réel. |
 | T07 | Actions, wrapper et environnement de build | **T**ampering, **S**poofing : action tierce ou image/tag mutable substitué, wrapper altéré ou cache empoisonné change le résultat d'un build. | Actuel en build local et CI ; P1 | Actions officielles déjà épinglées par SHA ; vérifier fournisseurs, wrapper et caches, images par digest et runner à privilèges réduits ; manifeste de versions/digests. |
 | T08 | Docker / image | **E**levation, **I**nformation disclosure : build mono-étape/root et `COPY . .` conservent des fichiers et un faux secret dans l'image ; bases anciennes augmentent l'exposition. | Actuel ; P1 | Scan image/config, `.dockerignore`, multi-stage, utilisateur non privilégié et secrets hors couches ; inspection des couches et scan Trivy. Voir VULN-DOCKER-01/04. |
 | T09 | Artefact JAR / image / livraison | **T**ampering, **S**poofing : remplacement d'un artefact ou d'un tag après tests, sans preuve vérifiable de provenance, fait consommer un binaire différent. | JAR Actions sans attestation ; livraison future ; P1 | Checksum présent mais insuffisant ; produire SBOM et attestation/signature liées au commit, puis vérifier signature, identité et digest **avant déploiement**. |
@@ -139,8 +139,9 @@ Cette matrice décrit des scénarios de risque, pas des incidents observés.
    protéger la branche, exiger les revues et contrôles ; vérifier les règles
    du dépôt et les runs réels avant d'ajouter tout job privilégié.
 2. **Contrôles de sécurité suivants (P1)** : le pipeline compile et teste
-   le JAR et construit le front via `npm ci --ignore-scripts`. Ajouter
-   Gitleaks, Semgrep, SCA Maven/npm, puis scanner Dockerfiles et images.
+   le JAR, construit le front via `npm ci --ignore-scripts` et exécute
+   Semgrep en mode rapport. Ajouter Gitleaks et SCA Maven/npm, puis
+   scanner Dockerfiles et images.
    Conserver les rapports,
    distinguer détection, chemin exposé et exploitation démontrée ; bloquer
    selon une politique documentée (le labo sert d'abord de baseline).

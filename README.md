@@ -213,3 +213,15 @@ n'utilise pas de secrets. La politique des PR, les permissions du jeton,
 les actions épinglées et les protections de branche encore à configurer
 côté GitHub sont détaillées dans [`docs/ci-pipeline.md`](docs/ci-pipeline.md).
 Les journaux distants ne pourront être examinés qu'après un push.
+
+## Partie 4 : analyse statique Semgrep
+
+Les règles locales dans [`.semgrep/rules.yml`](.semgrep/rules.yml) détectent
+cinq défauts pédagogiques du backend et du front. Un job GitHub Actions
+analyse les PR et les push sur `main`, puis conserve un résumé **sans extrait
+de code**. Les résultats existants sont en mode rapport pour préserver la
+baseline vulnérable ; une erreur de scan ou de configuration échoue le job.
+Un test local sur la branche `lab/semgrep-detection-demo` a détecté un
+nouveau défaut puis confirmé sa disparition après correction (**5 → 6 → 5**
+résultats). Méthode, limites et preuves :
+[`docs/sast-semgrep.md`](docs/sast-semgrep.md).
