@@ -13,6 +13,10 @@ du labo est décrit dans [`docs/ci-pipeline.md`](docs/ci-pipeline.md).
 
 L'analyse des menaces de la chaîne de développement et de livraison
 (partie 2) est dans [`docs/threat-model.md`](docs/threat-model.md).
+Le contrôle de secrets Gitleaks (partie 5), ses résultats locaux et son
+expérience PR sont décrits dans
+[`docs/secrets-gitleaks.md`](docs/secrets-gitleaks.md). La CI vérifie les
+nouveaux commits sans effacer les défauts fictifs de la baseline.
 
 ## Prérequis
 

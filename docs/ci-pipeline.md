@@ -52,12 +52,14 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 - **Protection de branche côté GitHub** : le ruleset distant actif
   `Protect main - lab CI` cible la branche par défaut (`main`), exige une
   PR et les contrôles `Java 17 / JUnit / JAR`,
-  `React / production build`, `Semgrep / lab baseline`, interdit
+  `React / production build`, `Semgrep / lab baseline`,
+  `Gitleaks / new commits`, interdit
   suppressions et force-pushs, sans exception explicite. **Zéro approbation
   requise** pour l'instant : le seul auteur ne peut approuver sa propre PR.
-  La nouvelle vérification Gitleaks devra être ajoutée aux checks requis
-  dès qu'un premier run l'aura publiée, puis vérifiée sur une PR. Cette
-  configuration distante n'est pas portée par ce commit Git.
+  Le contrôle Gitleaks a été ajouté aux checks requis après son premier
+  run. La PR de test #2 a échoué sur ce check, puis passé après
+  remplacement de l'historique de test. Cette configuration distante
+  n'est pas portée par ce commit Git.
 - La politique de permissions de l'organisation et du dépôt doit également
   être vérifiée dans les paramètres Actions ; les permissions explicites du
   workflow constituent seulement une restriction locale à ce fichier.
@@ -76,7 +78,7 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 1. Ouvrir *Actions → Build and test (local lab)* et choisir un run de PR :
    vérifier les étapes checkout, Java/Node/Python, les tests JUnit, les deux
    builds et le résumé SAST. Confirmer l'absence d'upload JAR sur la PR.
-2. Ouvrir un run de push sur `main` : vérifier le succès des trois jobs, puis
+2. Ouvrir un run de push sur `main` : vérifier le succès des quatre jobs, puis
    télécharger l'artefact `tasks-lab-jar-<SHA>` et contrôler la présence du
    JAR et du fichier `SHA256SUMS`.
 3. Comparer le checksum après extraction avec `sha256sum -c SHA256SUMS`
@@ -86,8 +88,14 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
    et la capture des contrôles requis dans le compte rendu du groupe.
    Le run `52416406661` sur `main` (commit `afba0e1`) a été observé
    réussi avec trois jobs, **15 tests JUnit** et les artefacts JAR et
-   résumé Semgrep. Le job Gitleaks est une modification ultérieure, non
-   incluse dans ce run. Une exécution PR reste à capturer.
+   résumé Semgrep. Plus récemment, la
+   [PR #1](https://github.com/00xtrkh/devsecOps-scan/pull/1) a passé les
+   quatre jobs (dont Gitleaks) et sa fusion a déclenché le
+   [run `52422943765`](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52422943765)
+   sur `main`, également réussi avec trois artefacts. La PR #2 a démontré
+   un check Gitleaks requis en échec, puis un nouveau run réussi après
+   remplacement d'un historique de test fictif. Voir
+   [`secrets-gitleaks.md`](secrets-gitleaks.md).
 
 Commandes de reproduction locale (sans déploiement) :
 
