@@ -9,8 +9,9 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 
 - `pull_request` vers `main` : checkout, Java 17, compilation, tests JUnit,
   packaging du JAR ; en parallèle, Node 22, `npm ci --ignore-scripts` et
-  build React. Aucun **JAR** n'est téléversé depuis une PR ; seule une
-  synthèse SAST sans extrait de code est archivée depuis la partie 4.
+  build React. Aucun **JAR** n'est téléversé depuis une PR ; seuls les
+  résumés SAST et Gitleaks sans extrait de code ni valeur de secret
+  sont archivés.
 - `push` sur `main` : mêmes contrôles, puis dépôt du JAR et de `SHA256SUMS`
   dans l'artefact Actions `tasks-lab-jar-<SHA du commit>` (conservation :
   7 jours). Le digest accompagne l'artefact pour détecter une altération
@@ -34,7 +35,8 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   écrire dans le dépôt. Aucun secret du dépôt n'est référencé dans les jobs.
 - Événement `pull_request` et **pas** `pull_request_target` : les PR de forks
   restent dans le contexte non privilégié. Aucun JAR ni image n'est publié
-  depuis une PR (le résumé Semgrep peut être archivé). Ne pas ajouter de
+  depuis une PR (les résumés Semgrep et Gitleaks peuvent être archivés).
+  Ne pas ajouter de
   secrets ni d'écriture aux jobs de PR.
 - `actions/checkout` utilise `persist-credentials: false`. L'environnement
   CI est éphémère, limité par `timeout-minutes` ; aucune restauration d'un
@@ -77,7 +79,8 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 
 1. Ouvrir *Actions → Build and test (local lab)* et choisir un run de PR :
    vérifier les étapes checkout, Java/Node/Python, les tests JUnit, les deux
-   builds et le résumé SAST. Confirmer l'absence d'upload JAR sur la PR.
+   builds et les résumés SAST/Gitleaks. Confirmer l'absence d'upload JAR
+   sur la PR.
 2. Ouvrir un run de push sur `main` : vérifier le succès des quatre jobs, puis
    télécharger l'artefact `tasks-lab-jar-<SHA>` et contrôler la présence du
    JAR et du fichier `SHA256SUMS`.
