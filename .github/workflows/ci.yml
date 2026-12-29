@@ -164,3 +164,44 @@ jobs:
           path: gitleaks-summary.json
           if-no-files-found: ignore
           retention-days: 7
+
+  dependencies:
+    name: Trivy / Maven and npm SCA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      # Official v0.77.0 archive, checked against its pinned SHA-256.
+      - name: Install Trivy 0.77.0
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/trivy.tgz" \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/trivy.tgz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" --version
+
+      # Known lab CVEs are reported, not blocked. Tool/DB/scan errors fail.
+      # npm dev dependencies are included because Vite is part of the build.
+      - name: Scan Maven and npm manifests
+        run: |
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --pkg-types library \
+            --format json --output trivy-backend.json backend/pom.xml
+          "$RUNNER_TEMP/trivy" fs --skip-db-update --include-dev-deps \
+            --scanners vuln --pkg-types library --format json \
+            --output trivy-frontend.json frontend/package-lock.json
+          python3 scripts/trivy_summary.py \
+            trivy-backend.json trivy-frontend.json trivy-summary.json
+
+      - name: Save SCA metadata summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-summary-${{ github.sha }}
+          path: trivy-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
