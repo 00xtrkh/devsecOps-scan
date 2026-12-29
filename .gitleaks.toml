@@ -1,0 +1,12 @@
+title = "Tasks Lab secret detection"
+
+# Preserve the upstream detectors; this rule makes the fictitious PR probe
+# deterministic without requiring a real service credential.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "lab-fictitious-secret"
+description = "Fictitious lab-only secret marker"
+regex = '''LAB_DEMO_SECRET_[A-Z0-9]{20,}'''
+keywords = ["LAB_DEMO_SECRET_"]

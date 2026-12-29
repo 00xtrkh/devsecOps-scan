@@ -106,3 +106,61 @@ jobs:
           path: semgrep-summary.json
           if-no-files-found: error
           retention-days: 7
+
+  secrets:
+    name: Gitleaks / new commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Pinned archive digest from the official v8.30.1 release. Do not
+      # replace this with a mutable "latest" URL or unverified binary.
+      - name: Install Gitleaks 8.30.1
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/gitleaks.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      # A deleted secret is still present in a commit. PR: scan all commits
+      # since the merge base; push to main: scan just the newly pushed HEAD.
+      # The old, intentionally vulnerable lab history is audited separately.
+      - name: Scan newly introduced commits
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$(git merge-base HEAD "origin/$BASE_REF")"
+            range="$base..HEAD"
+          else
+            range="-1 HEAD"
+          fi
+          if "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml \
+              --log-opts="$range" --redact=100 --no-banner \
+              --report-format json --report-path gitleaks-results.json . \
+              > /dev/null 2>&1; then
+            result=0
+          else
+            result=$?
+          fi
+          if [ -f gitleaks-results.json ]; then
+            python3 scripts/gitleaks_summary.py gitleaks-results.json gitleaks-summary.json
+          fi
+          exit "$result"
+
+      - name: Save redacted detection metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gitleaks-summary-${{ github.sha }}
+          path: gitleaks-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
