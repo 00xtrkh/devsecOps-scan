@@ -22,7 +22,7 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   `semgrep-summary-<SHA>` sans extrait de source. Voir
   [`sast-semgrep.md`](sast-semgrep.md). Le JAR reste limité au push sur `main`.
 - La partie 5 ajoute `Gitleaks / new commits` : le job bloque une nouvelle
-  occurrence de secret sur les commits d'une PR ou sur le HEAD poussé vers
+  occurrence de secret sur les commits d'une PR ou d'un push vers
   `main`, sans bloquer chaque run sur l'historique fictif déjà présent.
   Voir [`secrets-gitleaks.md`](secrets-gitleaks.md).
 - La partie 6 ajoute `Trivy / Maven and npm SCA` : inventaire des
@@ -86,21 +86,23 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   `Protect main - lab CI` cible la branche par défaut (`main`), exige une
   PR et les contrôles `Java 17 / JUnit / JAR`,
   `React / production build`, `Semgrep / lab baseline`,
-  `Gitleaks / new commits`, interdit
+  `Gitleaks / new commits` et, depuis la partie 10,
+  `Trivy / container images and Dockerfiles`. Il interdit
   suppressions et force-pushs, sans exception explicite. **Zéro approbation
   requise** pour l'instant : le seul auteur ne peut approuver sa propre PR.
   Le contrôle Gitleaks a été ajouté aux checks requis après son premier
   run. La PR de test #2 a échoué sur ce check, puis passé après
-  remplacement de l'historique de test. Cette configuration distante
+  remplacement de l'historique de test. La PR de test #11 a échoué de même
+  sur le check Docker, puis passé après correction. Cette configuration distante
   n'est pas portée par ce commit Git.
 - La politique de permissions de l'organisation et du dépôt doit également
   être vérifiée dans les paramètres Actions ; les permissions explicites du
   workflow constituent seulement une restriction locale à ce fichier.
 - Un SHA-256 local, un SBOM et un nom contenant le commit ne constituent
   pas une attestation de provenance. Le JAR de `main` dispose désormais
-  d'un bundle vérifiable ; la politique de livraison bloquante et les
-  failles **volontaires** restantes relèvent de la partie 10 et de
-  `VULNERABILITIES.md`.
+  d'un bundle vérifiable. La politique de blocage est décrite dans
+  [`security-gates.md`](security-gates.md) et les failles **volontaires**
+  restantes dans `VULNERABILITIES.md`.
 - Une PR peut toujours exécuter du code arbitraire dans ses tests ou scripts
   de build sur un runner standard. Ne lui donner ni secrets, ni accès réseau
   interne privilégié, ni permissions d'écriture. Le JAR uploadé après push
@@ -113,7 +115,7 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
    builds et les résumés SAST/Gitleaks. Confirmer l'absence d'upload JAR
    sur la PR. Le job conteneurs archive uniquement une synthèse, pas une
    image Docker ni un rapport brut.
-2. Ouvrir un run de push sur `main` : vérifier le succès des quatre jobs, puis
+2. Ouvrir un run de push sur `main` : vérifier le succès des huit jobs, puis
    télécharger l'artefact `tasks-lab-jar-<SHA>` et contrôler la présence du
    JAR et du fichier `SHA256SUMS`.
 3. Comparer le checksum après extraction avec `sha256sum -c SHA256SUMS`

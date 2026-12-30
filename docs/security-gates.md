@@ -12,8 +12,10 @@ présentées comme corrigées.
 1. **Secrets dans les nouveaux commits — bloquant sur PR et push.**
    `Gitleaks / new commits` utilise Gitleaks 8.30.1 et `.gitleaks.toml`.
    En PR, il analyse tous les commits depuis la base commune ; sur
-   `main`, le dernier HEAD. Une nouvelle détection fait échouer le job
-   (code 1). Son contexte est l'un des checks requis du ruleset
+   `main`, tous ceux du push. Les commits de fusion sont comparés à
+   leur premier parent. Une nouvelle détection, une plage vide ou
+   invalide fait échouer le job.
+   Son contexte est l'un des checks requis du ruleset
    `Protect main - lab CI`. Une valeur historique fictive déjà présente
    ne crée pas une exception générale. Le rapport brut n'est pas
    archivé ; seul un résumé expurgé est conservé sept jours.
@@ -28,13 +30,16 @@ présentées comme corrigées.
    bloquants ; même en cas d'échec, aucun extrait de source ni valeur
    de secret n'est téléversé. Les Dockerfiles actuels n'ont que
    `DS-0026` (absence de HEALTHCHECK, LOW), donc passent ce seuil.
-   Le job sera ajouté aux checks requis du ruleset après sa
-   première validation distante ; l'état du ruleset est une
+   Depuis le 30 décembre 2026, ce job est le **cinquième check
+   requis** du ruleset `Protect main - lab CI` : GitHub désactive la
+   fusion tant qu'il échoue. L'état du ruleset est une
    configuration GitHub **distincte du fichier YAML**.
 3. **Autres échecs de sécurité et de qualité :** les tests Java et le
    build frontend requis échouent si le logiciel ne se construit pas.
-   Semgrep échoue sur erreur d'outil/règle mais ses cinq défauts
-   de baseline ne bloquent pas. Syft et les scanners Trivy échouent
+   Semgrep échoue sur erreur d'outil/règle, mais **aucun résultat
+   SAST ne bloque** : ni les cinq défauts de la baseline, ni un
+   nouveau. Sa synthèse doit donc être relue dans chaque PR.
+   Syft et les scanners Trivy échouent
    sur erreur d'outil ou inventaire invalide. Le job provenance
    (sur `main` seulement) échoue si le JAR original ne se vérifie
    pas, ou si sa copie modifiée se vérifie ; il n'est pas
@@ -64,14 +69,34 @@ toute l'application est saine.
   distroless n'a ni shell ni `curl` ; la DB possède un healthcheck
   Compose et `/actuator/health` a été testé. Ce n'est pas une
   exclusion globale de règle ou une preuve de disponibilité.
-- Aucune allowlist globale ni exception `HIGH/CRITICAL` n'est
-  active. Si une règle Docker est un faux positif confirmé :
+- Le projet n'ajoute aucune allowlist ni exception `HIGH/CRITICAL`,
+  mais `.gitleaks.toml` hérite des **exclusions par défaut** de
+  Gitleaks 8.30.1 (`useDefault = true`) : `package-lock.json`,
+  `mvnw`, `gitleaks.toml`, images et PDF, entre autres. Essai hors
+  dépôt : un même marqueur fictif est détecté dans `notes.txt`,
+  **pas** dans `package-lock.json`. Relire ces fichiers à la main.
+- Si une règle Docker est un faux positif confirmé :
   documenter l'ID, le fichier/ligne, la preuve du runtime final,
   le responsable, la date d'expiration et la revue ; demander
   une dérogation **ciblée et temporaire** dans une PR distincte.
   Ne jamais réduire silencieusement le seuil pour faire passer CI.
   Un secret réel doit d'abord être révoqué/roté, même si son
   historique est ensuite corrigé.
+
+## Limites des gates
+
+- **Une PR peut modifier le gate qui la contrôle.** Sur
+  `pull_request`, le workflow, `scripts/container_summary.py` et
+  `.gitleaks.toml` viennent de la PR elle-même. Aucune approbation
+  n'est requise aujourd'hui (auteur unique) : relire toute PR qui
+  touche ces fichiers. À plusieurs, exiger une approbation et un
+  `CODEOWNERS` sur ces chemins.
+- **Un job vert ne prouve pas qu'il a analysé quelque chose.** Jusqu'à
+  la partie 10, le scan Gitleaks des push vers `main` réussissait en
+  analysant 0 commit, et un secret placé dans un commit de fusion
+  passait en PR. Neuf cas rejoués localement avec l'étape réelle du
+  workflow confirment la correction. Détails dans
+  [`secrets-gitleaks.md`](secrets-gitleaks.md).
 
 ## Cinq scénarios documentés
 
@@ -145,20 +170,26 @@ toute l'application est saine.
   dans le conteneur.
 - **Outil/config :** Trivy config 0.77.0, `DS-0002` **HIGH** ;
   seuil HIGH/CRITICAL de `scripts/container_summary.py`.
-- **Procédure :** dans un essai local hors dépôt, remplacer
-  uniquement le `USER 65532:65532` final par `USER root`.
-  Ensuite tester cette régression dans une PR de laboratoire,
-  puis restaurer l'utilisateur non privilégié.
-- **Observation locale :** **DS-0002 HIGH** et **DS-0026 LOW**,
-  gate code **1**. La baseline n'a que DS-0026 LOW et passe.
-- **Impact :** augmentation des privilèges, avec un risque
-  d'extension d'impact si le service est compromis.
+- **Procédure :** après un essai local hors dépôt,
+  [PR de laboratoire #11](https://github.com/00xtrkh/devsecOps-scan/pull/11) qui remplace uniquement
+  le `USER 65532:65532` final par `USER root` (`ec5ae6d`), puis
+  second commit qui le rétablit (`f0cc748`).
+- **Observation :** [run en échec `52758006652`](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52758006652),
+  `Docker Security Gate blocked` sur **DS-0002 HIGH**, code **1**.
+  Les six autres jobs de la PR réussissent et les décomptes de CVE
+  sont inchangés : seule la configuration bloque. Le check en échec
+  est affiché *Required* et le bouton de fusion est désactivé.
+- **Impact :** mesuré localement, la JVM s'exécute en `root` au lieu
+  de `nonroot`. Un service compromis disposerait des privilèges root
+  dans le conteneur.
 - **Correction/prévention :** `USER 65532:65532` dans l'étape
   finale, sans modification des avis CVE.
-- **Nouveau test :** tests unitaires du gate et scan initial
-  vert ; **résultats et liens de PR à compléter** après
-  l'expérience distante. Voir
-  `end_result/10-security-gates/EVIDENCE.md`.
+- **Nouveau test :** [run `52758585409`](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52758585409) :
+  `Docker Security Gate passed`, fusion de nouveau possible. Le job
+  SBOM avait échoué à la première tentative, Maven Central ayant
+  déclaré introuvables des dépendances existantes ; relancé sans
+  changement de code, il a réussi (**7 jobs réussis**). PR fermée
+  **sans fusion**. Voir `end_result/10-security-gates/EVIDENCE.md`.
 
 ### 5 — Provenance : copie du JAR modifiée
 

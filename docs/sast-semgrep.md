@@ -41,8 +41,9 @@ reprend les mêmes commandes pour chaque PR vers `main` et chaque push sur
 Il ne charge aucun secret ni configuration distante. Le scan est
 **report-only** : les vulnérabilités connues du labo ne font pas échouer
 le job. Une configuration invalide, une erreur d'analyse ou une installation
-échouée font néanmoins échouer le job. Les futures *Security Gates* de la
-partie 10 devront distinguer nouveaux défauts et baseline acceptée.
+échouée font néanmoins échouer le job. La partie 10 conserve ce choix : un
+nouveau défaut apparaît dans la synthèse mais **ne bloque pas** la PR. Voir
+[`security-gates.md`](security-gates.md).
 
 ## Première campagne et triage local
 
