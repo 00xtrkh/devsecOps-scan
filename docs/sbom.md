@@ -2,7 +2,8 @@
 
 > Application volontairement vulnérable, **laboratoire local uniquement**.
 > Un composant présent dans un SBOM n'est pas une preuve d'exploitation.
-> Les images Docker et leurs paquets système seront inventoriés en partie 8.
+> Les images Docker et leurs paquets système sont analysés en partie 8
+> ([`container-security.md`](container-security.md)).
 
 ## Périmètre et reproduction
 
@@ -16,7 +17,7 @@ syft scan file:backend/target/tasks-lab-0.0.1-SNAPSHOT.jar \
   -o cyclonedx-json=backend-sbom.cdx.json
 SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true \
   syft scan dir:frontend --exclude '**/node_modules/**' \
-  --exclude '**/dist/** --source-name tasks-lab-frontend \
+  --exclude '**/dist/**' --source-name tasks-lab-frontend \
   --source-version 0.0.1 -o cyclonedx-json=frontend-sbom.cdx.json
 ```
 
