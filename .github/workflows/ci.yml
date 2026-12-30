@@ -6,7 +6,8 @@ on:
   pull_request:
     branches: [main]
 
-# The build does not need write access, secrets, or deployment credentials.
+# Default permissions for PR/build jobs: read only. Provenance signing has
+# narrowly scoped write permissions in a separate main-only job below.
 permissions:
   contents: read
 
@@ -358,5 +359,68 @@ jobs:
         with:
           name: container-summary-${{ github.sha }}
           path: container-summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+  provenance:
+    name: Attest / verify JAR provenance
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      # Download the exact JAR published by the tested backend job. Never
+      # grant signing/attestation permissions to a pull_request job.
+      - name: Download the tested JAR
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tasks-lab-jar-${{ github.sha }}
+          path: attested-jar
+
+      - name: Check the downloaded JAR
+        working-directory: attested-jar
+        run: |
+          sha256sum --check SHA256SUMS
+          test -s tasks-lab-0.0.1-SNAPSHOT.jar
+
+      - name: Sign SLSA provenance for this JAR
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: attested-jar/tasks-lab-0.0.1-SNAPSHOT.jar
+
+      - name: Verify trusted identity and reject a modified copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          gh --version
+          gh attestation verify attested-jar/tasks-lab-0.0.1-SNAPSHOT.jar \
+            --bundle "$BUNDLE" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+            --source-ref refs/heads/main --source-digest "$GITHUB_SHA"
+          cp attested-jar/tasks-lab-0.0.1-SNAPSHOT.jar "$RUNNER_TEMP/tampered.jar"
+          printf '\nLAB-TAMPERED-COPY\n' >> "$RUNNER_TEMP/tampered.jar"
+          if gh attestation verify "$RUNNER_TEMP/tampered.jar" \
+              --bundle "$BUNDLE" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+              > "$RUNNER_TEMP/tamper-result.log" 2>&1; then
+            echo "ERROR: a modified JAR passed provenance verification"
+            exit 1
+          fi
+          echo "Modified copy rejected as expected (digest does not match)."
+          sha256sum attested-jar/tasks-lab-0.0.1-SNAPSHOT.jar "$RUNNER_TEMP/tampered.jar"
+
+      - name: Save signed provenance bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jar-provenance-${{ github.sha }}
+          path: ${{ steps.provenance.outputs.bundle-path }}
           if-no-files-found: error
           retention-days: 7

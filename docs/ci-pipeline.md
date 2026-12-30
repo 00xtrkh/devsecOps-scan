@@ -41,14 +41,22 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   rapports complets pouvant reprendre des valeurs embarquées. Les avis
   connus restent informatifs ; un build, scan ou inventaire invalide échoue.
   Voir [`container-security.md`](container-security.md).
+- La partie 9 ajoute `Attest / verify JAR provenance` après le build Java,
+  **uniquement lors d'un push sur `main`** : attestation Sigstore/SLSA
+  du JAR téléchargé du même run, vérification avec `gh` et échec
+  attendu pour une copie modifiée. Bundle archivé comme
+  `jar-provenance-<SHA>`. Voir [`provenance.md`](provenance.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.
 
 ## Mesures de durcissement déjà présentes
 
-- `permissions: contents: read` : le `GITHUB_TOKEN` du workflow ne peut pas
-  écrire dans le dépôt. Aucun secret du dépôt n'est référencé dans les jobs.
+- `permissions: contents: read` par défaut : les jobs de PR ne peuvent pas
+  écrire dans le dépôt. Seul le job de provenance **main-only** reçoit
+  `id-token: write`, `attestations: write` et
+  `artifact-metadata: write` pour signer/enregistrer l'attestation ;
+  il ne reçoit aucun secret du dépôt ni permission d'écriture du code.
 - Événement `pull_request` et **pas** `pull_request_target` : les PR de forks
   restent dans le contexte non privilégié. Aucun JAR ni image n'est publié
   depuis une PR (les résumés Semgrep et Gitleaks peuvent être archivés).
@@ -83,10 +91,10 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   être vérifiée dans les paramètres Actions ; les permissions explicites du
   workflow constituent seulement une restriction locale à ce fichier.
 - Un SHA-256 local, un SBOM et un nom contenant le commit ne constituent
-  pas une attestation de provenance. La signature des artefacts,
-  vérification côté consommateur et décision de livraison relèvent
-  des parties ultérieures. Les failles **volontaires** restantes sont
-  recensées dans `VULNERABILITIES.md`.
+  pas une attestation de provenance. Le JAR de `main` dispose désormais
+  d'un bundle vérifiable ; la politique de livraison bloquante et les
+  failles **volontaires** restantes relèvent de la partie 10 et de
+  `VULNERABILITIES.md`.
 - Une PR peut toujours exécuter du code arbitraire dans ses tests ou scripts
   de build sur un runner standard. Ne lui donner ni secrets, ni accès réseau
   interne privilégié, ni permissions d'écriture. Le JAR uploadé après push
