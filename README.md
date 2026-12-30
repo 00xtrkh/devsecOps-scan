@@ -134,7 +134,8 @@ des paquets malveillants. Ne pas installer `axios` 1.14.1 ou 0.30.4 ni
 - Certaines dépendances ne sont que présentes : voir `VULNERABILITIES.md` pour
   ne pas confondre détection d'une version et exploitation réelle.
 - Aucun correctif des défauts pédagogiques n'est appliqué dans le tag
-  `v0-vulnerable` ; les changements « après » relèveront d'une étape ultérieure.
+  `v0-vulnerable`. Les corrections faites depuis sur `main` sont indiquées
+  dans `VULNERABILITIES.md`.
 
 **Historique initial (avant la partie 8) :** les images de base demandées
 ont été vérifiées sur Docker Hub avant la création
@@ -223,17 +224,22 @@ réattribution par admin, ainsi que le refus `403` pour `USER`.
 La recherche vulnérable entre comptes reste intentionnellement inchangée
 pour les scénarios « avant correction ».
 
-## Partie 3 : pipeline initial GitHub Actions
+## Partie 3 : pipeline GitHub Actions
 
 Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) lance
 les tests JUnit et construit le JAR sous Java 17, ainsi que le build React
 avec `npm ci --ignore-scripts`. Il s'exécute sur les PR vers `main` et les
 push sur `main`. Le JAR et son checksum sont conservés 7 jours comme
 artefact **seulement après un push** sur `main`. Il ne déploie rien et
-n'utilise pas de secrets. La politique des PR, les permissions du jeton,
-les actions épinglées et les protections de branche encore à configurer
-côté GitHub sont détaillées dans [`docs/ci-pipeline.md`](docs/ci-pipeline.md).
-Les journaux distants ne pourront être examinés qu'après un push.
+n'utilise pas de secrets. Avec les analyses ajoutées dans les parties 4
+à 9, il compte huit jobs.
+
+La branche `main` est protégée : une PR est obligatoire et cinq contrôles
+doivent réussir (Java, React, Semgrep, Gitleaks et conteneurs). Aucune
+approbation n'est exigée, car toutes les PR viennent d'un seul compte, qui
+ne peut pas approuver les siennes. La politique des PR, les permissions du
+jeton et les actions épinglées sont détaillées dans
+[`docs/ci-pipeline.md`](docs/ci-pipeline.md).
 
 ## Partie 4 : analyse statique Semgrep
 
