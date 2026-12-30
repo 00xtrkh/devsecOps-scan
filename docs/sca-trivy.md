@@ -134,5 +134,13 @@ les logs Maven sont conservés dans `end_result/06-dependencies-trivy/`.
 Ce résultat démontre la disparition **de cet avis dans ce scan** et
 l'absence de régression dans les tests existants ; il ne démontre pas
 à lui seul que `/api/template` est entièrement sûr. Les autres avis
-Maven/npm demeurent à traiter selon leur contexte. La PR de correction
-sera vérifiée sur GitHub avant fusion.
+Maven/npm demeurent à traiter selon leur contexte. La
+[PR de correction #5](https://github.com/00xtrkh/devsecOps-scan/pull/5) a passé
+**5/5 jobs** dans le
+[run `52642428520`](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52642428520) :
+100 composants / **53 avis** Maven, 142 / **51 avis** npm. Elle a
+été fusionnée en `1855cc3`. Le
+[run de `main` `52642750396`](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52642750396)
+a également passé les **cinq jobs** et produit quatre artefacts
+(JAR et trois synthèses). Captures et rapports avant/après :
+`end_result/06-dependencies-trivy/EVIDENCE.md` (local, non poussé).
