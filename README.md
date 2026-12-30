@@ -23,6 +23,8 @@ Les SBOM CycloneDX Java et npm (partie 7), leur analyse Trivy et les
 limites d'inventaire sont dans [`docs/sbom.md`](docs/sbom.md).
 Le durcissement Docker et la comparaison des scans d'images (partie 8)
 sont décrits dans [`docs/container-security.md`](docs/container-security.md).
+L'attestation de provenance du JAR et sa vérification (partie 9)
+sont décrites dans [`docs/provenance.md`](docs/provenance.md).
 
 ## Prérequis
 
