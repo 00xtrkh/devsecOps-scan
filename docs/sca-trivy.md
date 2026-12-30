@@ -99,8 +99,8 @@ publie uniquement une synthèse de métadonnées (paquet, version, CVE,
 gravité, correction). Les rapports détaillés restent locaux. Le job est
 **informatif** sur les CVE connues du labo : une erreur de téléchargement,
 de scan, un inventaire vide ou une synthèse invalide fait échouer le job ;
-les alertes existantes ne bloquent pas la baseline. La décision de gate
-sera explicitée en partie 10. Un premier run de la
+les alertes existantes ne bloquent pas la baseline. La partie 10 conserve ce
+choix : voir [`security-gates.md`](security-gates.md). Un premier run de la
 [PR #4](https://github.com/00xtrkh/devsecOps-scan/pull/4) a échoué sur
 un **HTTP 429 de Maven Central**, tandis que les quatre autres jobs
 passaient. La correction prépare le cache avec `mvn dependency:resolve`,

@@ -40,8 +40,18 @@ Gitleaks **8.30.1** depuis l'archive officielle Linux x64 vérifiée par
 SHA-256 épinglé. Il utilise un checkout complet et **sans persistance des
 identifiants**. Pour une PR vers `main`, il analyse chaque commit de la
 base commune au HEAD (y compris le commit de fusion GitHub) ; pour un push
-sur `main`, uniquement le HEAD nouvellement reçu. Une valeur introduite
+sur `main`, chaque commit du push. Une valeur introduite
 dans un commit de PR puis supprimée dans le commit suivant reste détectée.
+
+Les commits de fusion sont comparés à leur premier parent
+(`--diff-merges=first-parent`). **Correction de la partie 10 :** par défaut,
+`git log -p` n'affiche aucun diff pour une fusion. Le job analysait donc
+**0 commit** sur les push vers `main`, tout en réussissant, et une PR pouvait
+introduire un secret dans un commit de fusion sans être bloquée. Après
+correction, les 22 commits de `afba0e1` à `6ed5ae3`, dont 10 fusions, ont été
+rescannés localement : **aucune détection**. Une plage de commits vide ou
+invalide fait désormais échouer le job. Un même secret peut être compté deux
+fois : dans son commit d'origine et dans la fusion.
 
 Les anciens résultats du laboratoire **ne sont pas ajoutés à une allowlist
 globale** : le contrôle compare les nouveaux commits à l'historique
@@ -52,8 +62,11 @@ Le rapport brut est laissé sur le runner éphémère et **n'est pas télévers�
 La sortie standard du scanner est masquée ; le rapport local est généré
 avec `--redact=100`.
 
-Limite : le push sur `main` n'inspecte que son dernier commit ; la protection
-de branche et les contrôles PR doivent empêcher les pushs directs. Le
+Limites : la protection de branche et les contrôles PR doivent empêcher les
+pushs directs, car un scan sur `main` détecte un secret **après** sa
+publication. Les exclusions par défaut de Gitleaks s'appliquent
+(`package-lock.json`, `mvnw`, images…) : voir
+[`security-gates.md`](security-gates.md). Le
 contrôle n'est pas une analyse de tout l'historique à chaque run, ni un
 substitut à la rotation des vraies clés. Une PR qui réécrit proprement son
 historique peut passer, mais les anciens commits peuvent encore être

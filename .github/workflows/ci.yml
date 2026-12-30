@@ -131,23 +131,32 @@ jobs:
           "$RUNNER_TEMP/gitleaks" version
 
       # A deleted secret is still present in a commit. PR: scan all commits
-      # since the merge base; push to main: scan just the newly pushed HEAD.
+      # since the merge base; push to main: scan every commit of the push.
+      # "git log -p" shows no patch for merge commits by default, so diff them
+      # against their first parent; otherwise merges to main are not scanned.
       # The old, intentionally vulnerable lab history is audited separately.
       - name: Scan newly introduced commits
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             base="$(git merge-base HEAD "origin/$BASE_REF")"
-            range="$base..HEAD"
           else
-            range="-1 HEAD"
+            base="$BEFORE_SHA"
+          fi
+          # Fail closed: Gitleaks exits 0 on an invalid or empty range.
+          commits="$(git rev-list --count "$base..HEAD")"
+          if [ "$commits" -eq 0 ]; then
+            echo "ERROR: no commit to scan"
+            exit 1
           fi
           if "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml \
-              --log-opts="$range" --redact=100 --no-banner \
+              --log-opts="--diff-merges=first-parent $base..HEAD" \
+              --redact=100 --no-banner --no-color \
               --report-format json --report-path gitleaks-results.json . \
-              > /dev/null 2>&1; then
+              > /dev/null 2> "$RUNNER_TEMP/gitleaks.log"; then
             result=0
           else
             result=$?
@@ -155,6 +164,9 @@ jobs:
           if [ -f gitleaks-results.json ]; then
             python3 scripts/gitleaks_summary.py gitleaks-results.json gitleaks-summary.json
           fi
+          # Print counters only, never the scanner output.
+          scanned="$(grep -Eo '[0-9]+ commits scanned' "$RUNNER_TEMP/gitleaks.log" || true)"
+          echo "Range: $commits commits; Gitleaks: ${scanned:-no counter}; exit code $result"
           exit "$result"
 
       - name: Save redacted detection metadata
