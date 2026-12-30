@@ -9,9 +9,9 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 
 - `pull_request` vers `main` : checkout, Java 17, compilation, tests JUnit,
   packaging du JAR ; en parallèle, Node 22, `npm ci --ignore-scripts` et
-  build React. Aucun **JAR** n'est téléversé depuis une PR ; seuls les
-  résumés SAST et Gitleaks sans extrait de code ni valeur de secret
-  sont archivés.
+  build React. Aucun **JAR** n'est téléversé depuis une PR ; les
+  résumés SAST, Gitleaks et SCA ainsi que les SBOM CycloneDX (inventaire
+  de paquets, sans contenu de secret) peuvent être archivés.
 - `push` sur `main` : mêmes contrôles, puis dépôt du JAR et de `SHA256SUMS`
   dans l'artefact Actions `tasks-lab-jar-<SHA du commit>` (conservation :
   7 jours). Le digest accompagne l'artefact pour détecter une altération
@@ -29,6 +29,11 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   bibliothèques et avis connus (y compris dépendances npm de build),
   résumé archivé et scan **informatif** sur les CVE de la baseline.
   Une erreur de scan échoue. Voir [`sca-trivy.md`](sca-trivy.md).
+- La partie 7 ajoute `Syft / CycloneDX SBOM` après les deux builds :
+  SBOM du JAR et du lockfile npm, analyse Trivy de ces SBOM, et artefacts
+  `cyclonedx-sbom-<SHA>` et `sbom-analysis-<SHA>`. Les avis connus
+  restent informatifs ; l'absence d'un inventaire valide échoue.
+  Voir [`sbom.md`](sbom.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.
@@ -43,8 +48,9 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   Ne pas ajouter de
   secrets ni d'écriture aux jobs de PR.
 - `actions/checkout` utilise `persist-credentials: false`. L'environnement
-  CI est éphémère, limité par `timeout-minutes` ; aucune restauration d'un
-  cache partagé avec une PR n'est configurée.
+  CI est éphémère, limité par `timeout-minutes`. Le job SCA réutilise
+  un cache Maven pour éviter la limite HTTP 429 de Maven Central ;
+  il ne reçoit ni secret ni permission d'écriture.
 - Les actions officielles `checkout`, `setup-java`, `setup-node`,
   `setup-python` et `upload-artifact` sont épinglées par SHA complet,
   vérifié depuis les tags respectifs des dépôts `github.com/actions/*`. Lors d'une mise à jour,
@@ -69,11 +75,11 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 - La politique de permissions de l'organisation et du dépôt doit également
   être vérifiée dans les paramètres Actions ; les permissions explicites du
   workflow constituent seulement une restriction locale à ce fichier.
-- Un SHA-256 local et un nom contenant le commit ne constituent pas une
-  attestation de provenance. Les scans SCA/Trivy, le SBOM, la signature
-  des artefacts, vérification côté consommateur et décision de livraison
-  seront traités dans les parties ultérieures. Les dépendances et failles
-  **volontaires** restent inchangées (`VULNERABILITIES.md`).
+- Un SHA-256 local, un SBOM et un nom contenant le commit ne constituent
+  pas une attestation de provenance. La signature des artefacts,
+  vérification côté consommateur et décision de livraison relèvent
+  des parties ultérieures. Les failles **volontaires** restantes sont
+  recensées dans `VULNERABILITIES.md`.
 - Une PR peut toujours exécuter du code arbitraire dans ses tests ou scripts
   de build sur un runner standard. Ne lui donner ni secrets, ni accès réseau
   interne privilégié, ni permissions d'écriture. Le JAR uploadé après push
