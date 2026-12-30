@@ -12,6 +12,6 @@ FROM gcr.io/distroless/java17-debian12:nonroot@sha256:06484c2a9dcc9070aeafbc0fe7
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /workspace/target/tasks-lab-0.0.1-SNAPSHOT.jar /app/tasks-lab.jar
 COPY --from=build --chown=65532:65532 /workspace/lab-files /app/lab-files
-USER root
+USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/java", "-jar", "/app/tasks-lab.jar"]
