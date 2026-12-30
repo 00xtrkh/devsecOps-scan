@@ -25,6 +25,8 @@ Le durcissement Docker et la comparaison des scans d'images (partie 8)
 sont décrits dans [`docs/container-security.md`](docs/container-security.md).
 L'attestation de provenance du JAR et sa vérification (partie 9)
 sont décrites dans [`docs/provenance.md`](docs/provenance.md).
+La politique de blocage et les cinq expériences de la partie 10
+sont documentées dans [`docs/security-gates.md`](docs/security-gates.md).
 
 ## Prérequis
 
