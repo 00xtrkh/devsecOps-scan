@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:13.0
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_DB: tasklab
       POSTGRES_USER: tasklab
@@ -28,4 +28,4 @@ services:
     depends_on:
       - backend
     ports:
-      - "127.0.0.1:5173:80"
+      - "127.0.0.1:5173:8080"

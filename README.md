@@ -21,6 +21,8 @@ L'inventaire des dépendances Maven et npm et la priorisation SCA Trivy
 (partie 6) sont dans [`docs/sca-trivy.md`](docs/sca-trivy.md).
 Les SBOM CycloneDX Java et npm (partie 7), leur analyse Trivy et les
 limites d'inventaire sont dans [`docs/sbom.md`](docs/sbom.md).
+Le durcissement Docker et la comparaison des scans d'images (partie 8)
+sont décrits dans [`docs/container-security.md`](docs/container-security.md).
 
 ## Prérequis
 
@@ -39,6 +41,9 @@ Ouvrir `http://127.0.0.1:5173`. L'API est à
 `http://127.0.0.1:8080/api/tasks`. Une session locale peut être arrêtée par
 `docker compose down` ; les données de démonstration ne sont pas persistées.
 Sur une machine partagée, limiter l'accès au compte de laboratoire.
+**Attention :** le Compose actuel utilise PostgreSQL 17 ; un ancien volume
+de PostgreSQL 13 ne peut pas être réutilisé sans sauvegarde et migration.
+Voir [`docs/container-security.md`](docs/container-security.md).
 
 ### Utiliser l'application
 
@@ -111,8 +116,10 @@ des paquets malveillants. Ne pas installer `axios` 1.14.1 ou 0.30.4 ni
 
 - Les mots de passe, clés API, JWT, token d'historique et paire RSA ont été
   générés pour le labo : **ils ne donnent accès à aucun service réel**.
-- La variable `VITE_API_KEY` est intentionnellement intégrée au bundle client ;
-  elle n'assure aucune authentification.
+- La variable `VITE_API_KEY` du fichier `.env` a été intégrée au bundle
+  initial du labo et n'assure aucune authentification. Le build Docker
+  durci exclut `.env` de son contexte et ne l'embarque plus ; ce fichier
+  suivi par Git demeure un défaut pédagogique de la baseline.
 - Le JWT est signé et vérifié côté backend avec la constante fictive dans
   `backend/src/main/java/ma/enset/taskslab/config/LabJwtSecret.java`.
   Le front ne reçoit **jamais la clé de signature**, seulement un jeton.
@@ -125,10 +132,12 @@ des paquets malveillants. Ne pas installer `axios` 1.14.1 ou 0.30.4 ni
 - Aucun correctif des défauts pédagogiques n'est appliqué dans le tag
   `v0-vulnerable` ; les changements « après » relèveront d'une étape ultérieure.
 
-Les images de base demandées ont été vérifiées sur Docker Hub avant la création
+**Historique initial (avant la partie 8) :** les images de base demandées
+ont été vérifiées sur Docker Hub avant la création
 des Dockerfiles : `maven:3.8.6-eclipse-temurin-17`, `node:18`,
 `nginx:1.18.0` et `postgres:13.0`. Leurs tags restent mutables ; l'existence
-d'un tag ne garantit pas sa sûreté ou sa disponibilité future.
+d'un tag ne garantit pas sa sûreté ou sa disponibilité future. Les images
+actuelles sont remplacées et épinglées par digest (voir partie 8).
 
 ## Vérifications effectuées lors de la création (28 décembre 2026)
 
@@ -144,9 +153,9 @@ d'un tag ne garantit pas sa sûreté ou sa disponibilité future.
   `POST /api/tasks` → 201, `GET /api/tasks/search` → 200,
   `GET /api/tasks/{id}` → 200. Le front a répondu `HTTP 200`.
   Les conteneurs ont ensuite été arrêtés avec `docker compose down`.
-- Hibernate 7 signale que **PostgreSQL 13 n'est plus une version prise en
-  charge** (minimum annoncé : 14). La version 13 reste intentionnelle pour
-  ce laboratoire ; le fonctionnement CRUD de base a été vérifié.
+- Hibernate 7 signalait que **PostgreSQL 13 n'était plus une version prise
+  en charge** (minimum annoncé : 14). Le fonctionnement CRUD de base avait
+  été vérifié avant le passage à PostgreSQL 17 en partie 8.
 
 ## Extension authentification et rôles
 

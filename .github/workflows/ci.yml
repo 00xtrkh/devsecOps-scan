@@ -304,3 +304,59 @@ jobs:
           path: sbom-analysis-summary.json
           if-no-files-found: error
           retention-days: 7
+
+  containers:
+    name: Trivy / container images and Dockerfiles
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build runtime images and pull database
+        run: |
+          docker compose -p part8-ci build backend frontend
+          docker compose -p part8-ci pull db
+
+      - name: Install Trivy 0.77.0
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/trivy.tgz" \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/trivy.tgz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" --version
+
+      # Known lab CVEs remain informative; empty/invalid scans and tool errors fail.
+      # Only metadata is uploaded: raw image reports can contain file contents.
+      - name: Scan runtime images, Dockerfiles and validate inventory
+        run: |
+          "$RUNNER_TEMP/trivy" image --image-src docker --no-progress \
+            --scanners vuln --pkg-types os,library --format json \
+            --output container-backend.json part8-ci-backend:latest
+          "$RUNNER_TEMP/trivy" image --image-src docker --skip-db-update \
+            --skip-java-db-update --no-progress --scanners vuln --pkg-types os,library \
+            --format json --output container-frontend.json part8-ci-frontend:latest
+          "$RUNNER_TEMP/trivy" image --image-src docker --skip-db-update \
+            --skip-java-db-update --no-progress --scanners vuln --pkg-types os,library \
+            --format json --output container-db.json \
+            "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["db"]["image"])')"
+          "$RUNNER_TEMP/trivy" config --skip-check-update --format json \
+            --output container-backend-config.json backend/Dockerfile
+          "$RUNNER_TEMP/trivy" config --skip-check-update --format json \
+            --output container-frontend-config.json frontend/Dockerfile
+          python3 scripts/container_summary.py container-backend.json \
+            container-frontend.json container-db.json \
+            container-backend-config.json container-frontend-config.json \
+            container-summary.json
+
+      - name: Archive container metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: container-summary-${{ github.sha }}
+          path: container-summary.json
+          if-no-files-found: error
+          retention-days: 7
