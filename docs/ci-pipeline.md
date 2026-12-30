@@ -25,6 +25,10 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   occurrence de secret sur les commits d'une PR ou sur le HEAD poussé vers
   `main`, sans bloquer chaque run sur l'historique fictif déjà présent.
   Voir [`secrets-gitleaks.md`](secrets-gitleaks.md).
+- La partie 6 ajoute `Trivy / Maven and npm SCA` : inventaire des
+  bibliothèques et avis connus (y compris dépendances npm de build),
+  résumé archivé et scan **informatif** sur les CVE de la baseline.
+  Une erreur de scan échoue. Voir [`sca-trivy.md`](sca-trivy.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.
