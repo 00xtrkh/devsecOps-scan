@@ -114,7 +114,8 @@ l'orchestrateur avant un déploiement réel.
   et scans sur les images finales, puis archive seulement une **synthèse
   de métadonnées** (pas les rapports complets susceptibles de contenir
   des valeurs embarquées). Les CVE connues du labo restent informatives ;
-  un échec d'outil ou un inventaire invalide fait échouer le job.
+  les configurations Dockerfile **HIGH/CRITICAL** bloquent désormais
+  le job (partie 10), tout comme un échec d'outil ou un inventaire invalide.
 
 Voir `end_result/08-docker/EVIDENCE.md` pour les empreintes locales, rapports
 JSON **expurgés des valeurs fictives**, captures et liens de CI. Un

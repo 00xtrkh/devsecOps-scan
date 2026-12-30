@@ -39,13 +39,19 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   scans OS et applicatifs, vérification des Dockerfiles. Le job conserve
   uniquement `container-summary-<SHA>` (métadonnées agrégées), jamais les
   rapports complets pouvant reprendre des valeurs embarquées. Les avis
-  connus restent informatifs ; un build, scan ou inventaire invalide échoue.
+  de vulnérabilités connus restent informatifs ; un Dockerfile
+  `HIGH/CRITICAL`, un build, scan ou inventaire invalide échoue.
   Voir [`container-security.md`](container-security.md).
 - La partie 9 ajoute `Attest / verify JAR provenance` après le build Java,
   **uniquement lors d'un push sur `main`** : attestation Sigstore/SLSA
   du JAR téléchargé du même run, vérification avec `gh` et échec
   attendu pour une copie modifiée. Bundle archivé comme
   `jar-provenance-<SHA>`. Voir [`provenance.md`](provenance.md).
+- La partie 10 formalise les *Security Gates* : le contrôle Gitleaks
+  bloque les nouvelles occurrences de secrets ; le job conteneurs
+  bloque les configurations Dockerfile `HIGH/CRITICAL`. Les CVE de
+  la baseline restent informatives. Voir
+  [`security-gates.md`](security-gates.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.

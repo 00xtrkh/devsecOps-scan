@@ -317,6 +317,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test Docker Security Gate policy
+        run: python3 -m unittest discover -s scripts -p test_container_summary.py
+
       - name: Build runtime images and pull database
         run: |
           docker compose -p part8-ci build backend frontend
@@ -331,9 +334,9 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
           "$RUNNER_TEMP/trivy" --version
 
-      # Known lab CVEs remain informative; empty/invalid scans and tool errors fail.
-      # Only metadata is uploaded: raw image reports can contain file contents.
-      - name: Scan runtime images, Dockerfiles and validate inventory
+      # Known lab CVEs remain informative. Dockerfile HIGH/CRITICAL findings
+      # block this job; invalid scans and tool errors also fail.
+      - name: Scan images and enforce Dockerfile Security Gate
         run: |
           "$RUNNER_TEMP/trivy" image --image-src docker --no-progress \
             --scanners vuln --pkg-types os,library --format json \
@@ -355,11 +358,12 @@ jobs:
             container-summary.json
 
       - name: Archive container metadata
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: container-summary-${{ github.sha }}
           path: container-summary.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 7
 
   provenance:

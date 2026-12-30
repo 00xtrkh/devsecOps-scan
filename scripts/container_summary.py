@@ -6,6 +6,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+BLOCKING_SEVERITIES = {"HIGH", "CRITICAL"}
+VALID_SEVERITIES = {"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
+
 
 def load(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -44,9 +47,17 @@ def config_summary(path):
     if not results or not any(result.get("Target", "").endswith("Dockerfile") for result in results):
         raise ValueError(f"{path}: Dockerfile non analysé")
     findings = [item for result in results for item in result.get("Misconfigurations") or []]
-    if any(not item.get("ID") for item in findings):
-        raise ValueError(f"{path}: règle de configuration sans identifiant")
-    return {"findings": len(findings), "rules": sorted({item["ID"] for item in findings})}
+    if any(not item.get("ID") or item.get("Severity") not in VALID_SEVERITIES for item in findings):
+        raise ValueError(f"{path}: règle de configuration sans identifiant/gravité valide")
+    blocking = sorted(
+        {(item["ID"], item["Severity"]) for item in findings
+         if item["Severity"] in BLOCKING_SEVERITIES}
+    )
+    return {
+        "findings": len(findings),
+        "rules": sorted({item["ID"] for item in findings}),
+        "blocking": [{"rule": rule, "severity": severity} for rule, severity in blocking],
+    }
 
 
 def main(argv):
@@ -64,6 +75,16 @@ def main(argv):
             "frontend": config_summary(argv[5]),
         },
     }
+    blocking = [
+        {"dockerfile": name, **finding}
+        for name, config in result["dockerfiles"].items()
+        for finding in config["blocking"]
+    ]
+    result["security_gate"] = {
+        "policy": "block HIGH/CRITICAL Dockerfile misconfigurations",
+        "status": "blocked" if blocking else "passed",
+        "blocking": blocking,
+    }
     Path(argv[6]).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for name in ("backend", "frontend", "db"):
         print(f"{name}: {result[name]['os']['Family']} {result[name]['os']['Name']}")
@@ -71,6 +92,9 @@ def main(argv):
             print(f"  {kind}: {counts['packages']} packages, {counts['advisories']} advisories")
     for name, config in result["dockerfiles"].items():
         print(f"{name} Dockerfile: {config['findings']} findings ({', '.join(config['rules'])})")
+    if blocking:
+        raise ValueError(f"Docker Security Gate blocked: {blocking}")
+    print("Docker Security Gate passed: no HIGH/CRITICAL Dockerfile misconfigurations")
 
 
 if __name__ == "__main__":
