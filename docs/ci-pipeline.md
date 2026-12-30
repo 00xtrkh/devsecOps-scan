@@ -34,6 +34,13 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
   `cyclonedx-sbom-<SHA>` et `sbom-analysis-<SHA>`. Les avis connus
   restent informatifs ; l'absence d'un inventaire valide échoue.
   Voir [`sbom.md`](sbom.md).
+- La partie 8 ajoute `Trivy / container images and Dockerfiles` après les
+  deux builds : images de runtime backend/frontend, image PostgreSQL épinglée,
+  scans OS et applicatifs, vérification des Dockerfiles. Le job conserve
+  uniquement `container-summary-<SHA>` (métadonnées agrégées), jamais les
+  rapports complets pouvant reprendre des valeurs embarquées. Les avis
+  connus restent informatifs ; un build, scan ou inventaire invalide échoue.
+  Voir [`container-security.md`](container-security.md).
 - La base de tests est H2 (`backend/src/test/resources/application-test.properties`) :
   les tests JUnit ne dépendent pas du PostgreSQL local. Les fichiers
   compilés du front ne sont pas publiés ; ils sont seulement vérifiés.
@@ -90,7 +97,8 @@ identifiants réels. **Ne pas exécuter le JAR sur un réseau public.**
 1. Ouvrir *Actions → Build and test (local lab)* et choisir un run de PR :
    vérifier les étapes checkout, Java/Node/Python, les tests JUnit, les deux
    builds et les résumés SAST/Gitleaks. Confirmer l'absence d'upload JAR
-   sur la PR.
+   sur la PR. Le job conteneurs archive uniquement une synthèse, pas une
+   image Docker ni un rapport brut.
 2. Ouvrir un run de push sur `main` : vérifier le succès des quatre jobs, puis
    télécharger l'artefact `tasks-lab-jar-<SHA>` et contrôler la présence du
    JAR et du fichier `SHA256SUMS`.
