@@ -219,3 +219,88 @@ jobs:
           path: trivy-summary.json
           if-no-files-found: ignore
           retention-days: 7
+
+  sbom:
+    name: Syft / CycloneDX SBOM
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The backend job ran the tests; package again in this isolated job
+      # to inventory the actual runtime JAR rather than the unresolved POM.
+      - name: Package backend for inventory
+        working-directory: backend
+        run: ./mvnw -B --no-transfer-progress -DskipTests package
+
+      - name: Install Syft 1.58.0
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/syft.tgz" \
+            https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz
+          echo "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8  $RUNNER_TEMP/syft.tgz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/syft.tgz" -C "$RUNNER_TEMP" syft
+          "$RUNNER_TEMP/syft" version
+
+      - name: Generate backend and frontend CycloneDX JSON
+        env:
+          SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: 'true'
+        run: |
+          "$RUNNER_TEMP/syft" scan file:backend/target/tasks-lab-0.0.1-SNAPSHOT.jar \
+            -o cyclonedx-json=backend-sbom.cdx.json
+          # Inventory the lockfile, including build dependencies, rather than
+          # installed binaries or dist output (image scanning belongs to Part 8).
+          "$RUNNER_TEMP/syft" scan dir:frontend \
+            --exclude '**/node_modules/**' --exclude '**/dist/**' \
+            --source-name tasks-lab-frontend --source-version 0.0.1 \
+            -o cyclonedx-json=frontend-sbom.cdx.json
+
+      - name: Archive CycloneDX SBOMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom-${{ github.sha }}
+          path: |
+            backend-sbom.cdx.json
+            frontend-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install Trivy 0.77.0
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/trivy.tgz" \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $RUNNER_TEMP/trivy.tgz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" --version
+
+      # Known lab findings remain report-only; scanner errors fail the job.
+      - name: Analyze SBOMs and validate inventories
+        run: |
+          "$RUNNER_TEMP/trivy" sbom --offline-scan --scanners vuln \
+            --pkg-types library --format json --output backend-sbom-trivy.json \
+            backend-sbom.cdx.json
+          "$RUNNER_TEMP/trivy" sbom --skip-db-update --offline-scan \
+            --scanners vuln --pkg-types library --format json \
+            --output frontend-sbom-trivy.json frontend-sbom.cdx.json
+          python3 scripts/sbom_summary.py backend-sbom.cdx.json \
+            frontend-sbom.cdx.json backend-sbom-trivy.json \
+            frontend-sbom-trivy.json sbom-analysis-summary.json
+
+      - name: Save SBOM vulnerability metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-analysis-${{ github.sha }}
+          path: sbom-analysis-summary.json
+          if-no-files-found: error
+          retention-days: 7
