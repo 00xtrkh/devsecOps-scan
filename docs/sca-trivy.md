@@ -105,6 +105,34 @@ sera explicitée en partie 10. Un premier run de la
 un **HTTP 429 de Maven Central**, tandis que les quatre autres jobs
 passaient. La correction prépare le cache avec `mvn dependency:resolve`,
 puis force `--offline-scan` pour le POM ; le scan hors ligne local a
-retrouvé les **100 composants et 54 avis** de la référence. La réussite
-sur GitHub reste à vérifier. Les tests du correctif applicatif seront
-documentés séparément.
+retrouvé les **100 composants et 54 avis** de la référence. Le
+[second run de la PR #4](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52641791391)
+a passé **5/5 jobs** et confirmé 100 composants / 54 avis Maven et
+142 / 51 npm. La PR a été fusionnée en `2481037`. Le premier
+[run en échec](https://github.com/00xtrkh/devsecOps-scan/actions/runs/52641340231)
+reste conservé pour expliquer la correction du workflow.
+
+## Correctif ciblé et comparaison
+
+Sur `fix/commons-text-cve-2022-42889` (commit de correction `93941cb`),
+`commons-text` passe de **1.9 à 1.10.0** dans `backend/pom.xml`.
+Les deux scans Trivy ont utilisé la **même base locale** du
+29 décembre 2026 à 19:07 UTC, sans actualisation entre les mesures :
+
+- **Avant** (`main` à `7514aae`) : 100 composants Maven, **54 alertes**
+  dont 15 critiques, CVE-2022-42889 présente sur `commons-text:1.9`.
+- **Après** (`93941cb`) : 100 composants Maven, **53 alertes**
+  dont 14 critiques, CVE-2022-42889 **non détectée** sur
+  `commons-text:1.10.0`. Aucun nouvel avis n'apparaît dans la
+  comparaison des couples `(paquet, CVE)`.
+- `./mvnw -B --no-transfer-progress clean verify` : **15 tests réussis,
+  0 échec**, JAR produit. Le frontend et son lockfile n'ont pas changé
+  dans cette correction ; le scan npm de référence reste **51 avis**.
+
+Les rapports JSON détaillés, la comparaison limitée aux métadonnées et
+les logs Maven sont conservés dans `end_result/06-dependencies-trivy/`.
+Ce résultat démontre la disparition **de cet avis dans ce scan** et
+l'absence de régression dans les tests existants ; il ne démontre pas
+à lui seul que `/api/template` est entièrement sûr. Les autres avis
+Maven/npm demeurent à traiter selon leur contexte. La PR de correction
+sera vérifiée sur GitHub avant fusion.
