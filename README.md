@@ -17,6 +17,8 @@ Le contrôle de secrets Gitleaks (partie 5), ses résultats locaux et son
 expérience PR sont décrits dans
 [`docs/secrets-gitleaks.md`](docs/secrets-gitleaks.md). La CI vérifie les
 nouveaux commits sans effacer les défauts fictifs de la baseline.
+L'inventaire des dépendances Maven et npm et la priorisation SCA Trivy
+(partie 6) sont dans [`docs/sca-trivy.md`](docs/sca-trivy.md).
 
 ## Prérequis
 
