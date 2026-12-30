@@ -100,5 +100,11 @@ gravité, correction). Les rapports détaillés restent locaux. Le job est
 **informatif** sur les CVE connues du labo : une erreur de téléchargement,
 de scan, un inventaire vide ou une synthèse invalide fait échouer le job ;
 les alertes existantes ne bloquent pas la baseline. La décision de gate
-sera explicitée en partie 10. Les résultats GitHub et les tests du
-correctif seront ajoutés après vérification réelle, pas présumés.
+sera explicitée en partie 10. Un premier run de la
+[PR #4](https://github.com/00xtrkh/devsecOps-scan/pull/4) a échoué sur
+un **HTTP 429 de Maven Central**, tandis que les quatre autres jobs
+passaient. La correction prépare le cache avec `mvn dependency:resolve`,
+puis force `--offline-scan` pour le POM ; le scan hors ligne local a
+retrouvé les **100 composants et 54 avis** de la référence. La réussite
+sur GitHub reste à vérifier. Les tests du correctif applicatif seront
+documentés séparément.

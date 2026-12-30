@@ -168,12 +168,26 @@ jobs:
   dependencies:
     name: Trivy / Maven and npm SCA
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+
+      - name: Set up Java 17 and Maven cache
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # Trivy's POM parser must not query Maven Central directly: CI runners
+      # can hit its 429 rate limit. Resolve the project with Maven first.
+      - name: Resolve Maven dependencies
+        working-directory: backend
+        run: ./mvnw -B --no-transfer-progress dependency:resolve
 
       # Official v0.77.0 archive, checked against its pinned SHA-256.
       - name: Install Trivy 0.77.0
@@ -189,7 +203,7 @@ jobs:
       # npm dev dependencies are included because Vite is part of the build.
       - name: Scan Maven and npm manifests
         run: |
-          "$RUNNER_TEMP/trivy" fs --scanners vuln --pkg-types library \
+          "$RUNNER_TEMP/trivy" fs --offline-scan --scanners vuln --pkg-types library \
             --format json --output trivy-backend.json backend/pom.xml
           "$RUNNER_TEMP/trivy" fs --skip-db-update --include-dev-deps \
             --scanners vuln --pkg-types library --format json \
